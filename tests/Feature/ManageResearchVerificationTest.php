@@ -544,6 +544,7 @@ test('removing the manuscript and uploading a replacement saves the new file and
         'research_adviser' => $research->research_adviser,
         'published_year' => $research->published_year,
         'research_abstract' => $research->research_abstract,
+        'research_manuscript_url' => null,
         'researchers' => [
             ['id' => $existingResearcher->id, 'first_name' => $existingResearcher->first_name, 'last_name' => $existingResearcher->last_name, 'email' => $existingResearcher->email],
         ],
