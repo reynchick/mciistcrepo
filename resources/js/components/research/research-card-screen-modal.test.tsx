@@ -17,8 +17,10 @@ function createDetails(canDownload: boolean, canViewActivity = false) {
             completed_month: 5,
             completed_year: 2025,
             research_abstract: 'Research abstract',
+            research_manuscript_url: undefined as string | undefined,
             hardbound_location: 'Library shelf A',
-            physical_availability: true,
+            available_in_main_library: true,
+            available_in_cic_library: true,
             metadata_values: [
                 { term: 'title', value: 'Research manuscript title', sort_order: 0 },
                 { term: 'creator', value: 'Student Researcher', sort_order: 0 },
@@ -75,9 +77,13 @@ describe('ResearchCardScreenModal', () => {
         expect(screen.queryByText('77')).not.toBeInTheDocument();
         const headings = screen.getAllByRole('heading').map((heading) => heading.textContent);
         expect(headings.indexOf('Research manuscript title')).toBeLessThan(headings.indexOf('Abstract'));
-        expect(headings.indexOf('Abstract')).toBeLessThan(headings.indexOf('Research details'));
+        expect(headings.indexOf('Research Details')).toBeLessThan(headings.indexOf('Abstract'));
         expect(screen.getByText('Library shelf A')).toBeInTheDocument();
-        expect(screen.getByText('Preview only.', { exact: false })).toBeInTheDocument();
+        expect(screen.getByText('Available in Main Library')).toBeInTheDocument();
+        expect(screen.getByText('Available in CIC Library')).toBeInTheDocument();
+        expect(
+            screen.getByText('For privacy, only a preview is available; visit the library for the full manuscript.'),
+        ).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Download Research Manuscript' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'View Research Activity' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
@@ -95,12 +101,37 @@ describe('ResearchCardScreenModal', () => {
         expect(await screen.findByRole('button', { name: 'Download Research Manuscript' })).toBeInTheDocument();
     });
 
+    it('shows the full manuscript link when provided by the authorized details response', async () => {
+        details.data.research_manuscript_url = 'https://repository.example.org/full-manuscript';
+        render(<ResearchCardScreenModal id={77} onClose={vi.fn()} />);
+
+        const link = await screen.findByRole('link', { name: 'View full manuscript' });
+        expect(link).toHaveAttribute('href', 'https://repository.example.org/full-manuscript');
+        expect(link).toHaveAttribute('target', '_blank');
+    });
+
+    it('shows availability for both libraries in the card screen', async () => {
+        render(<ResearchCardScreenModal id={77} onClose={vi.fn()} />);
+
+        expect(await screen.findByText('Available in Main Library')).toBeInTheDocument();
+        expect(screen.getByText('Available in CIC Library')).toBeInTheDocument();
+    });
+
+    it('does not show activity for research that is not posted', async () => {
+        details = createDetails(false, true);
+        details.data.status = 'draft';
+        render(<ResearchCardScreenModal id={77} onClose={vi.fn()} />);
+
+        expect(await screen.findByRole('heading', { name: 'Research manuscript title' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'View Research Activity' })).not.toBeInTheDocument();
+    });
+
     it('opens the watermarked preview and allows page navigation', async () => {
         render(<ResearchCardScreenModal id={77} onClose={vi.fn()} />);
 
         fireEvent.click(await screen.findByRole('button', { name: 'Preview' }));
 
-        expect(await screen.findByText('Watermarked preview. Download access depends on your active role.')).toBeInTheDocument();
+        expect(await screen.findByText('Preview only; visit the library for the full manuscript.')).toBeInTheDocument();
         await waitFor(() => {
             expect(fetchMock).toHaveBeenCalledWith('/research/77/preview', expect.objectContaining({ credentials: 'same-origin' }));
         });

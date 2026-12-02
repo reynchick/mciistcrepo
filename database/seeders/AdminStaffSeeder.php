@@ -32,7 +32,7 @@ class AdminStaffSeeder extends Seeder
                 'middle_name' => 'P.',
                 'last_name' => 'Zorilla',
                 'contact_number' => '09123456789',
-                'email' => 'iktpavo00763@usep.edu.ph',
+                'email' => 'gjeroque00800@usep.edu.ph',
                 'role_id' => $adminRole->id,
             ],
             [
@@ -40,7 +40,7 @@ class AdminStaffSeeder extends Seeder
                 'middle_name' => 'N.',
                 'last_name' => 'test',
                 'contact_number' => '09987654321',
-                'email' => 'gjeroque00800@usep.edu.ph',
+                'email' => 'gjeroque00801@usep.edu.ph',
                 'role_id' => $staffRole->id,
             ],
         ];

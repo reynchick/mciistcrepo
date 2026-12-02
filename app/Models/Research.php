@@ -31,9 +31,11 @@ class Research extends Model
         'completed_month',
         'completed_year',
         'research_abstract',
+        'research_manuscript_url',
         'research_manuscript',
         'hardbound_location',
-        'physical_availability',
+        'available_in_main_library',
+        'available_in_cic_library',
         'status',
         'posted_at',
         'archived_at',
@@ -64,7 +66,8 @@ class Research extends Model
         'archived_at' => 'datetime',
         'completed_month' => 'integer',
         'completed_year' => 'integer',
-        'physical_availability' => 'boolean',
+        'available_in_main_library' => 'boolean',
+        'available_in_cic_library' => 'boolean',
         'manuscript_unavailable_legacy_at' => 'datetime',
         'panelists_unavailable_legacy_at' => 'datetime',
     ];
@@ -74,6 +77,10 @@ class Research extends Model
         'manuscript_unavailable',
         'panelists_unavailable',
         'completion_date',
+    ];
+
+    protected $hidden = [
+        'research_manuscript_url',
     ];
 
     public function getHasManuscriptAttribute(): bool

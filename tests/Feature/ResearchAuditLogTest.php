@@ -162,7 +162,8 @@ test('librarian metadata edits appear in the research activity and admin log pay
     $research = Research::factory()->create([
         'research_title' => 'Metadata audit research',
         'hardbound_location' => 'Shelf A',
-        'physical_availability' => false,
+        'available_in_main_library' => false,
+        'available_in_cic_library' => false,
     ]);
     $research->metadataValues()->createMany([
         ['term' => 'subject', 'value' => 'Old subject', 'sort_order' => 0],
@@ -175,7 +176,8 @@ test('librarian metadata edits appear in the research activity and admin log pay
                 ['term' => 'publisher', 'value' => 'New publisher', 'sort_order' => 0],
             ],
             'hardbound_location' => 'Shelf B',
-            'physical_availability' => true,
+            'available_in_main_library' => true,
+            'available_in_cic_library' => true,
             'manuscript_unavailable' => true,
         ])
         ->assertRedirect(route('librarian.research.index'));
@@ -197,13 +199,16 @@ test('librarian metadata edits appear in the research activity and admin log pay
         ])
         ->and($log->old_values['hardbound_location'])->toBe('Shelf A')
         ->and($log->new_values['hardbound_location'])->toBe('Shelf B')
-        ->and($log->old_values['physical_availability'])->toBeFalse()
-        ->and($log->new_values['physical_availability'])->toBeTrue()
-        ->and($log->metadata['changed'])->toContain('metadata_values', 'hardbound_location', 'physical_availability')
+        ->and($log->old_values['available_in_main_library'])->toBeFalse()
+        ->and($log->new_values['available_in_main_library'])->toBeTrue()
+        ->and($log->old_values['available_in_cic_library'])->toBeFalse()
+        ->and($log->new_values['available_in_cic_library'])->toBeTrue()
+        ->and($log->metadata['changed'])->toContain('metadata_values', 'hardbound_location', 'available_in_main_library', 'available_in_cic_library')
         ->and($payload['old_values']['metadata_values'])->toBe($log->old_values['metadata_values'])
         ->and($payload['new_values']['metadata_values'])->toBe($log->new_values['metadata_values'])
         ->and($payload['old_values']['hardbound_location'])->toBe('Shelf A')
-        ->and($payload['new_values']['physical_availability'])->toBeTrue()
+        ->and($payload['new_values']['available_in_main_library'])->toBeTrue()
+        ->and($payload['new_values']['available_in_cic_library'])->toBeTrue()
         ->and($payload['metadata']['target_snapshot']['title'])->toBe('Metadata audit research');
 
     $staff = User::factory()->asMCIISStaff()->create();
@@ -220,18 +225,20 @@ test('librarian metadata edits appear in the research activity and admin log pay
         ->assertJsonPath('data.metadata.target_snapshot.title', 'Metadata audit research');
 });
 
-test('physical attribute audit logs include only the value that changed', function () {
+test('library availability audit logs include only the value that changed', function () {
     $actor = User::factory()->asMCIISStaff()->create();
     $research = Research::factory()->create([
         'hardbound_location' => 'Shelf A',
-        'physical_availability' => false,
+        'available_in_main_library' => false,
+        'available_in_cic_library' => false,
     ]);
     $auditSnapshots = app(ResearchAuditSnapshotService::class);
     $oldSnapshot = $auditSnapshots->capture($research);
 
     $research->forceFill([
         'hardbound_location' => 'Shelf B',
-        'physical_availability' => false,
+        'available_in_main_library' => false,
+        'available_in_cic_library' => false,
     ])->save();
     $locationLog = $auditSnapshots->recordChanges(
         $research->fresh(),
@@ -248,7 +255,8 @@ test('physical attribute audit logs include only the value that changed', functi
     $oldSnapshot = $auditSnapshots->capture($research->fresh());
     $research->forceFill([
         'hardbound_location' => 'Shelf B',
-        'physical_availability' => true,
+        'available_in_main_library' => true,
+        'available_in_cic_library' => false,
     ])->save();
     $availabilityLog = $auditSnapshots->recordChanges(
         $research->fresh(),
@@ -258,9 +266,26 @@ test('physical attribute audit logs include only the value that changed', functi
         'research_edit',
     );
 
-    expect($availabilityLog->metadata['changed'])->toBe(['physical_availability'])
-        ->and($availabilityLog->old_values)->toBe(['physical_availability' => false])
-        ->and($availabilityLog->new_values)->toBe(['physical_availability' => true]);
+    expect($availabilityLog->metadata['changed'])->toBe(['available_in_main_library'])
+        ->and($availabilityLog->old_values)->toBe(['available_in_main_library' => false])
+        ->and($availabilityLog->new_values)->toBe(['available_in_main_library' => true]);
+
+    $oldSnapshot = $auditSnapshots->capture($research->fresh());
+    $research->forceFill([
+        'available_in_main_library' => true,
+        'available_in_cic_library' => true,
+    ])->save();
+    $cicAvailabilityLog = $auditSnapshots->recordChanges(
+        $research->fresh(),
+        $oldSnapshot,
+        $auditSnapshots->capture($research->fresh()),
+        $actor,
+        'research_edit',
+    );
+
+    expect($cicAvailabilityLog->metadata['changed'])->toBe(['available_in_cic_library'])
+        ->and($cicAvailabilityLog->old_values)->toBe(['available_in_cic_library' => false])
+        ->and($cicAvailabilityLog->new_values)->toBe(['available_in_cic_library' => true]);
 });
 
 test('librarian metadata cannot store terms derived from the core research record', function () {
@@ -279,7 +304,8 @@ test('librarian metadata cannot store terms derived from the core research recor
                 ['term' => 'date', 'value' => '2025-01'],
             ],
             'hardbound_location' => '',
-            'physical_availability' => false,
+            'available_in_main_library' => false,
+            'available_in_cic_library' => false,
             'manuscript_unavailable' => false,
         ])
         ->assertSessionHasErrors([
@@ -324,7 +350,8 @@ test('librarian metadata accepts the full scheme field limit', function () {
                 ['term' => 'publisher', 'value' => 'Example publisher', 'scheme' => $scheme],
             ],
             'hardbound_location' => '',
-            'physical_availability' => false,
+            'available_in_main_library' => false,
+            'available_in_cic_library' => false,
             'manuscript_unavailable' => false,
         ])
         ->assertSessionHasNoErrors();

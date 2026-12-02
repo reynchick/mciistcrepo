@@ -140,11 +140,16 @@ class ResearchController extends Controller
     public function store(StoreResearchRequest $request): RedirectResponse
     {
         $data = $request->safe()->except([
-            'research_manuscript', 'keywords', 'researchers', 'panelists', 'agendas', 'sdgs', 'srigs', 'metadata', 'hardbound_location', 'physical_availability',
+            'research_manuscript', 'keywords', 'researchers', 'panelists', 'agendas', 'sdgs', 'srigs', 'metadata', 'hardbound_location',
+            'available_in_main_library', 'available_in_cic_library',
         ]);
 
         $user = Auth::user();
         $workflowAction = (string) $request->input('workflow_action', 'draft');
+
+        if ($workflowAction === 'post') {
+            $this->authorize('post', new Research(['status' => ResearchStatus::DRAFT]));
+        }
 
         // Ensure uploaded_by is set to the authenticated user
         $data['uploaded_by'] = $user->id;
@@ -184,7 +189,8 @@ class ResearchController extends Controller
             $data['hardbound_location'] = filled($request->validated('hardbound_location'))
                 ? trim((string) $request->validated('hardbound_location'))
                 : null;
-            $data['physical_availability'] = $request->boolean('physical_availability');
+            $data['available_in_main_library'] = $request->boolean('available_in_main_library');
+            $data['available_in_cic_library'] = $request->boolean('available_in_cic_library');
         }
 
         DB::beginTransaction();
@@ -330,6 +336,9 @@ class ResearchController extends Controller
         ]);
 
         $user = Auth::user();
+        if ($user?->hasAnyRole(['Faculty', 'MCIIS Staff', 'Librarian'])) {
+            $research->makeVisible('research_manuscript_url');
+        }
         $missing = $this->postingReadinessService->missingRequirements($research);
 
         return Inertia::render('research/show', [
@@ -544,9 +553,13 @@ class ResearchController extends Controller
                 'completed_month' => $research->completed_month,
                 'completed_year' => $research->completed_year,
                 'research_abstract' => $research->research_abstract,
+                ...(Auth::user()?->hasAnyRole(['Faculty', 'MCIIS Staff', 'Librarian'])
+                    ? ['research_manuscript_url' => $research->research_manuscript_url]
+                    : []),
                 'research_manuscript' => $research->research_manuscript,
                 'hardbound_location' => $research->hardbound_location,
-                'physical_availability' => (bool) $research->physical_availability,
+                'available_in_main_library' => (bool) $research->available_in_main_library,
+                'available_in_cic_library' => (bool) $research->available_in_cic_library,
                 'metadata_values' => $research->metadataValues
                     ->reject(fn ($metadata) => in_array($metadata->term, \App\Support\DublinCoreTerms::derived(), true))
                     ->reject(fn ($metadata) => $metadata->term === 'identifier'
@@ -738,12 +751,17 @@ class ResearchController extends Controller
     {
         $user = Auth::user();
         $workflowAction = (string) $request->input('workflow_action', '');
+        if ($workflowAction === 'post') {
+            $this->authorize('post', $research);
+        }
+
         $oldAuditSnapshot = $this->researchAuditSnapshots->capture($research);
         $data = $request->safe()->except([
             'research_manuscript',
             'metadata',
             'hardbound_location',
-            'physical_availability',
+            'available_in_main_library',
+            'available_in_cic_library',
         ]);
 
         if ($user->isActingAs('Faculty') && $user->faculty) {
@@ -801,7 +819,8 @@ class ResearchController extends Controller
                     'hardbound_location' => filled($request->validated('hardbound_location'))
                         ? trim((string) $request->validated('hardbound_location'))
                         : null,
-                    'physical_availability' => (bool) $request->validated('physical_availability'),
+                    'available_in_main_library' => (bool) $request->validated('available_in_main_library'),
+                    'available_in_cic_library' => (bool) $request->validated('available_in_cic_library'),
                 ])->save();
             });
             $updatedResearch = $research->fresh();
@@ -817,7 +836,6 @@ class ResearchController extends Controller
         $result['research'] = $updatedResearch;
 
         if ($workflowAction === 'post') {
-            $this->authorize('post', $research);
             $this->postAction->execute($research->refresh(), $user);
         }
 

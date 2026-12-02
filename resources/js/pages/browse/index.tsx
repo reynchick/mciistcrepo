@@ -410,7 +410,7 @@ export default function Browse({ researches, filters, filterOptions, forceGuest 
         headerContent={
           <SearchBar
             initialValue={safeFilters.search}
-            placeholder="Search by keyword, title, or abstract..."
+            placeholder="Search by keyword, title, abstract, or subject..."
             onSubmit={handleSearchSubmit}
             suggestionsEndpoint="/api/search-suggestions"
             logEndpoint="/api/keyword-search"
@@ -454,7 +454,7 @@ export default function Browse({ researches, filters, filterOptions, forceGuest 
               <div className="mb-4 md:hidden">
                 <SearchBar
                   initialValue={safeFilters.search}
-                  placeholder="Search by keyword, title, or abstract..."
+                  placeholder="Search by keyword, title, abstract, or subject..."
                   onSubmit={handleSearchSubmit}
                   suggestionsEndpoint="/api/search-suggestions"
                   logEndpoint="/api/keyword-search"

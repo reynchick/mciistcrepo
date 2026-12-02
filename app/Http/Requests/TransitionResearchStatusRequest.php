@@ -8,6 +8,10 @@ class TransitionResearchStatusRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        if ($this->input('status') === 'posted') {
+            return false;
+        }
+
         return $this->user()?->can('changeStatus', $this->route('research')) ?? false;
     }
 

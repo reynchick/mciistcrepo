@@ -117,7 +117,17 @@ class ResearchRepository
     public function applyFilters(Builder $query, array $filters): Builder
     {
         if (!empty($filters['search'])) {
-            $query->search($filters['search']);
+            $search = (string) $filters['search'];
+            $searchTerm = strtolower($search);
+
+            $query->where(function (Builder $searchQuery) use ($search, $searchTerm): void {
+                $searchQuery->search($search)
+                    ->orWhereHas('metadataValues', function (Builder $metadataQuery) use ($searchTerm): void {
+                        $metadataQuery
+                            ->whereRaw('LOWER(research_metadata_values.term) = ?', ['subject'])
+                            ->whereRaw('LOWER(research_metadata_values.value) LIKE ?', ["%{$searchTerm}%"]);
+                    });
+            });
         }
 
         if (!empty($filters['years'])) {

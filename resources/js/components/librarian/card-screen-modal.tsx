@@ -1,8 +1,7 @@
 import ResearchActivityDisclosure from '@/components/research/research-activity-disclosure';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Link } from '@inertiajs/react';
-import { BadgeCheck, BookOpen, CalendarDays, GraduationCap, MapPin, UserRound, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 type Metadata = { term: string; value: string; scheme?: string | null; sort_order?: number };
@@ -57,7 +56,8 @@ type Props = {
     editHref?: string;
     onEdit?: () => void;
     hardboundLocation?: string | null;
-    physicalAvailability?: boolean;
+    availableInMainLibrary?: boolean;
+    availableInCicLibrary?: boolean;
     systemInfo?: {
         completionDate?: string;
         adviser?: string;
@@ -90,7 +90,8 @@ export default function CardScreenModal({
     editHref,
     onEdit,
     hardboundLocation,
-    physicalAvailability,
+    availableInMainLibrary,
+    availableInCicLibrary,
     systemInfo,
     thematicTags,
     leadCreatorNames = [],
@@ -213,22 +214,24 @@ export default function CardScreenModal({
                             {values.length > 0 && (
                                 <section className="border-b py-3">
                                     <h3 className="mb-1 text-sm font-semibold">Additional catalog metadata</h3>
-                                    {subjects.length > 0 && (
-                                        <CardRow
-                                            term={labels.subject}
-                                            value={subjects.map((item) => `${item.value}${item.scheme ? ` (${item.scheme})` : ''}`).join(', ')}
-                                            searchTerm={searchTerm}
-                                        />
-                                    )}
-                                    {otherMetadata.map((item, index) => (
-                                        <CardRow
-                                            key={`${item.term}-${index}`}
-                                            term={labels[item.term] ?? item.term}
-                                            value={item.value}
-                                            scheme={item.scheme}
-                                            searchTerm={searchTerm}
-                                        />
-                                    ))}
+                                    <div className="grid gap-3 sm:grid-cols-2">
+                                        {subjects.length > 0 && (
+                                            <CardRow
+                                                term={labels.subject}
+                                                value={subjects.map((item) => `${item.value}${item.scheme ? ` (${item.scheme})` : ''}`).join(', ')}
+                                                searchTerm={searchTerm}
+                                            />
+                                        )}
+                                        {otherMetadata.map((item, index) => (
+                                            <CardRow
+                                                key={`${item.term}-${index}`}
+                                                term={labels[item.term] ?? item.term}
+                                                value={item.value}
+                                                scheme={item.scheme}
+                                                searchTerm={searchTerm}
+                                            />
+                                        ))}
+                                    </div>
                                 </section>
                             )}
                             <section className="mt-2 border-t pt-3">
@@ -236,8 +239,10 @@ export default function CardScreenModal({
                                 <div className="grid grid-cols-[8rem_1fr] gap-4 text-sm">
                                     <div className="font-semibold">Location</div>
                                     <div>{hardboundLocation || '—'}</div>
-                                    <div className="font-semibold">Availability</div>
-                                    <div>{physicalAvailability ? 'Available' : 'Not available'}</div>
+                                    <div className="font-semibold">Main Library</div>
+                                    <div>{availableInMainLibrary ? 'Available' : 'Not available'}</div>
+                                    <div className="font-semibold">CIC Library</div>
+                                    <div>{availableInCicLibrary ? 'Available' : 'Not available'}</div>
                                 </div>
                             </section>
                         </>
@@ -262,9 +267,11 @@ export default function CardScreenModal({
 }
 
 function CardRow({ term, value, scheme, searchTerm }: { term: string; value: string; scheme?: string | null; searchTerm?: string }) {
+    const isShortTerm = shortTerms.has(term.toLowerCase());
+
     return (
-        <div className={`space-y-2 ${className}`}>
-            <p className="text-sm font-medium">{label}</p>
+        <div className={`space-y-2 ${isShortTerm ? '' : 'sm:col-span-2'}`}>
+            <p className="text-sm font-medium">{term}</p>
             <div className="rounded-lg border bg-slate-50 px-3 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-slate-700">
                 {highlightText(value, searchTerm)}
                 {scheme && <span className="ml-2 text-xs text-muted-foreground">({scheme})</span>}

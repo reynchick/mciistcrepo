@@ -12,6 +12,7 @@ type BasicInfoModel = {
   completed_month?: number
   completed_year?: number
   research_abstract?: string
+  research_manuscript_url?: string | null
 }
 
 type ProgramOption = { id: number; name: string; code?: string | null }
@@ -130,6 +131,20 @@ export default function BasicInfo({ data, setData, errors, faculties, programs =
           <span>{(data.research_abstract ?? '').length} characters</span>
           {errors.research_abstract && <span className="text-red-600">Required</span>}
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="research_manuscript_url">Full Manuscript URL</Label>
+        <Input
+          id="research_manuscript_url"
+          type="url"
+          value={data.research_manuscript_url ?? ''}
+          onChange={(e) => setData('research_manuscript_url', e.currentTarget.value)}
+          placeholder="https://"
+          aria-invalid={Boolean(errors.research_manuscript_url)}
+          disabled={!canEdit}
+        />
+        {errors.research_manuscript_url && <div className="text-xs text-red-600">{errors.research_manuscript_url}</div>}
       </div>
     </div>
   )

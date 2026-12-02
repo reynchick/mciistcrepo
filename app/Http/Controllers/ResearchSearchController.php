@@ -60,6 +60,9 @@ class ResearchSearchController extends Controller
             $this->researchService->logAccess($research, $user->id);
         }
         $data = $this->researchService->details($research);
+        if ($user?->hasAnyRole(['Faculty', 'MCIIS Staff', 'Librarian'])) {
+            $data['research_manuscript_url'] = $research->research_manuscript_url;
+        }
         $data['can_download_files'] = $request->user()?->can('downloadFiles', $research) ?? false;
         $data['can_view_activity'] = $request->user() !== null && $request->user()->can('view', $research);
 

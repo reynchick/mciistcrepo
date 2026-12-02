@@ -85,6 +85,10 @@ class UpdateResearchRequest extends FormRequest
             'alignment_entries.*.*' => ['integer', 'exists:research_alignment_entries,id'],
         ];
 
+        if ($this->user()?->hasAnyRole(['Faculty', 'MCIIS Staff', 'Librarian'])) {
+            $rules['research_manuscript_url'] = ['nullable', 'url:http,https', 'max:2048'];
+        }
+
         if ($this->user()?->isLibrarian()) {
             $rules['metadata'] = ['nullable', 'array'];
             $rules['metadata.*.term'] = ['required', 'string', Rule::in(DublinCoreTerms::stored())];
@@ -92,7 +96,8 @@ class UpdateResearchRequest extends FormRequest
             $rules['metadata.*.scheme'] = ['nullable', 'string', 'max:255'];
             $rules['metadata.*.sort_order'] = ['nullable', 'integer', 'min:0'];
             $rules['hardbound_location'] = ['nullable', 'string', 'max:255'];
-            $rules['physical_availability'] = ['required', 'boolean'];
+            $rules['available_in_main_library'] = ['required', 'boolean'];
+            $rules['available_in_cic_library'] = ['required', 'boolean'];
         }
 
         // Posting is validated against the complete saved record immediately
@@ -144,12 +149,24 @@ class UpdateResearchRequest extends FormRequest
         $validator->after(function (Validator $validator) {
             $research = $this->route('research');
             $updatedAtInput = $this->input('updated_at');
+            $user = $this->user();
+
+            if ($this->exists('research_manuscript_url')
+                && ! $user?->hasAnyRole(['Faculty', 'MCIIS Staff', 'Librarian'])) {
+                $validator->errors()->add('research_manuscript_url', 'You are not allowed to set a manuscript link.');
+            }
+            if (! $user?->isLibrarian()) {
+                foreach (['available_in_main_library', 'available_in_cic_library'] as $field) {
+                    if ($this->exists($field)) {
+                        $validator->errors()->add($field, 'Only librarians can set library availability.');
+                    }
+                }
+            }
 
             if ($research && $updatedAtInput !== null && $research->updated_at?->toJSON() !== $updatedAtInput) {
                 $validator->errors()->add('updated_at', 'This research was modified by someone else. Please refresh and try again.');
             }
 
-            $user = $this->user();
             if ($research && $user) {
                 $status = $research->status?->value ?? $research->status;
                 $isStaff = $user->isAdministrator() || $user->isMCIISStaff();
@@ -191,6 +208,10 @@ class UpdateResearchRequest extends FormRequest
 
         if ($this->has('research_abstract')) {
             $this->merge(['research_abstract' => trim((string) $this->input('research_abstract'))]);
+        }
+        if ($this->exists('research_manuscript_url')) {
+            $url = trim((string) $this->input('research_manuscript_url'));
+            $this->merge(['research_manuscript_url' => $url === '' ? null : $url]);
         }
 
         $this->normalizeResearchers();
