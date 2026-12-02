@@ -40,7 +40,8 @@ class ResearchAuditSnapshotService
                 ? hash('sha256', $research->research_manuscript)
                 : null,
             'hardbound_location' => $research->hardbound_location,
-            'physical_availability' => (bool) $research->physical_availability,
+            'available_in_main_library' => (bool) $research->available_in_main_library,
+            'available_in_cic_library' => (bool) $research->available_in_cic_library,
             'status' => $research->status?->value ?? $research->status,
             'manuscript_unavailable' => $research->manuscript_unavailable_legacy_at !== null,
             'panelists_unavailable' => $research->panelists_unavailable_legacy_at !== null,

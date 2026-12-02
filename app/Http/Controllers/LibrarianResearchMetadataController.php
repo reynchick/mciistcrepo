@@ -145,7 +145,8 @@ class LibrarianResearchMetadataController extends Controller
                 'hardbound_location' => filled($request->validated('hardbound_location'))
                     ? trim((string) $request->validated('hardbound_location'))
                     : null,
-                'physical_availability' => (bool) $request->validated('physical_availability'),
+                'available_in_main_library' => (bool) $request->validated('available_in_main_library'),
+                'available_in_cic_library' => (bool) $request->validated('available_in_cic_library'),
             ])->save();
 
             if ($request->hasFile('research_manuscript') || $request->boolean('clear_research_manuscript')) {

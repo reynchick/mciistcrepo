@@ -203,15 +203,10 @@ class ResearchPolicy
             return false;
         }
 
-        if ($user->isAdministrator() || $user->isMCIISStaff() || $user->isLibrarian()) {
-            // Staff can publish completed draft research.
-            return in_array($status, [
-                ResearchStatus::DRAFT->value,
-                ResearchStatus::POSTED->value,
-            ], true);
-        }
-
-        return false;
+        return $user->isLibrarian() && in_array($status, [
+            ResearchStatus::DRAFT->value,
+            ResearchStatus::POSTED->value,
+        ], true);
     }
 
     /**

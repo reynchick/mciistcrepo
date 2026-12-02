@@ -5,6 +5,7 @@ use App\Models\Faculty;
 use App\Models\Program;
 use App\Models\Research;
 use App\Models\ResearchEntryLog;
+use App\Models\Role;
 use App\Models\User;
 use App\Support\ResearchStatusConfig;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -39,7 +40,28 @@ test('retired review statuses cannot be used as research status transitions', fu
 
 test('status config keeps only the active workflow and supports archive restore transitions', function () {
     expect(ResearchStatusConfig::defaults()['restore'])->toBe('draft')
+        ->and(ResearchStatusConfig::canTransition('draft', 'posted', 'staff'))->toBeFalse()
+        ->and(ResearchStatusConfig::canTransition('draft', 'posted', 'librarian'))->toBeTrue()
         ->and(ResearchStatusConfig::canTransition('archived', 'draft', 'staff'))->toBeTrue();
+});
+
+test('only librarians can post research and status changes cannot bypass posting authorization', function () {
+    $research = Research::factory()->draft()->create();
+    $staff = User::factory()->asMCIISStaff()->create();
+    $faculty = User::factory()->asFaculty()->create();
+    $librarian = User::factory()->create();
+    $librarianRole = Role::firstOrCreate(['name' => 'Librarian'], ['description' => 'Librarian']);
+    $librarian->roles()->sync([$librarianRole->id]);
+
+    $this->actingAs($staff)->post("/research/{$research->id}/post")->assertForbidden();
+    $this->actingAs($faculty)->post("/research/{$research->id}/post")->assertForbidden();
+    $this->actingAs($staff)->post("/research/{$research->id}/status", [
+        'status' => 'posted',
+        'note' => 'Attempted direct status change',
+    ])->assertForbidden();
+
+    expect($librarian->can('post', $research))->toBeTrue()
+        ->and($research->refresh()->status)->toBe(ResearchStatus::DRAFT);
 });
 
 test('retired review activity types are excluded from research history', function () {

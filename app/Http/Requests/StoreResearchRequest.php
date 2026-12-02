@@ -80,6 +80,10 @@ class StoreResearchRequest extends FormRequest
             'alignment_entries.*.*' => ['integer', 'exists:research_alignment_entries,id'],
         ];
 
+        if ($this->user()?->hasAnyRole(['Faculty', 'MCIIS Staff', 'Librarian'])) {
+            $rules['research_manuscript_url'] = ['nullable', 'url:http,https', 'max:2048'];
+        }
+
         if ($this->user()?->isLibrarian()) {
             $rules['metadata'] = ['nullable', 'array'];
             $rules['metadata.*.term'] = ['required', 'string', Rule::in(DublinCoreTerms::stored())];
@@ -87,7 +91,8 @@ class StoreResearchRequest extends FormRequest
             $rules['metadata.*.scheme'] = ['nullable', 'string', 'max:255'];
             $rules['metadata.*.sort_order'] = ['nullable', 'integer', 'min:0'];
             $rules['hardbound_location'] = ['nullable', 'string', 'max:255'];
-            $rules['physical_availability'] = ['nullable', 'boolean'];
+            $rules['available_in_main_library'] = ['required', 'boolean'];
+            $rules['available_in_cic_library'] = ['required', 'boolean'];
         }
 
         if ($workflowAction === 'post') {
@@ -122,6 +127,18 @@ class StoreResearchRequest extends FormRequest
     {
         $validator->after(function (Validator $validator) {
             $user = $this->user();
+            if ($this->exists('research_manuscript_url')
+                && ! $user?->hasAnyRole(['Faculty', 'MCIIS Staff', 'Librarian'])) {
+                $validator->errors()->add('research_manuscript_url', 'You are not allowed to set a manuscript link.');
+            }
+            if (! $user?->isLibrarian()) {
+                foreach (['available_in_main_library', 'available_in_cic_library'] as $field) {
+                    if ($this->exists($field)) {
+                        $validator->errors()->add($field, 'Only librarians can set library availability.');
+                    }
+                }
+            }
+
             if ($this->boolean('panelists_unavailable')
                 && ! $user?->isMCIISStaff()) {
                 $validator->errors()->add('panelists_unavailable', 'Only MCIIS Staff can mark panelist information as unavailable.');
@@ -162,6 +179,10 @@ class StoreResearchRequest extends FormRequest
         }
         if ($this->has('research_abstract')) {
             $this->merge(['research_abstract' => trim((string) $this->input('research_abstract'))]);
+        }
+        if ($this->exists('research_manuscript_url')) {
+            $url = trim((string) $this->input('research_manuscript_url'));
+            $this->merge(['research_manuscript_url' => $url === '' ? null : $url]);
         }
 
         foreach (['research_adviser', 'completed_month', 'completed_year', 'research_abstract'] as $field) {

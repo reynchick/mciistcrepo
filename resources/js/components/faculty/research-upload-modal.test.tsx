@@ -20,5 +20,7 @@ describe('Faculty ResearchUploadModal', () => {
         );
 
         expect(screen.getByLabelText('Mark as unavailable')).toBeInTheDocument();
+        expect(screen.getByLabelText('Full Manuscript URL')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Post to Repository' })).not.toBeInTheDocument();
     });
 });

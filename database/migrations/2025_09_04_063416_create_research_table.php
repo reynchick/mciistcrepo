@@ -32,9 +32,11 @@ return new class extends Migration
             $table->unsignedTinyInteger('completed_month')->nullable();
             $table->unsignedSmallInteger('completed_year')->nullable();
             $table->text('research_abstract')->nullable();
+            $table->text('research_manuscript_url')->nullable();
             $table->string('research_manuscript')->nullable();
             $table->string('hardbound_location')->nullable();
-            $table->boolean('physical_availability')->default(false);
+            $table->boolean('available_in_main_library')->default(false);
+            $table->boolean('available_in_cic_library')->default(false);
             $table->string('status', 50)->default('draft')->index();
             $table->timestamp('manuscript_unavailable_legacy_at')->nullable();
             $table->foreignId('manuscript_unavailable_legacy_by')->nullable()->constrained('users')->nullOnDelete()->cascadeOnUpdate()->index();

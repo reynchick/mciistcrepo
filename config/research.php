@@ -28,7 +28,7 @@ return [
     'transitions' => [
         'draft' => [
             'to' => ['posted', 'archived'],
-            'posted' => ['roles' => ['faculty', 'staff']],
+            'posted' => ['roles' => ['librarian']],
             'archived' => ['roles' => ['staff']],
         ],
         'posted' => [

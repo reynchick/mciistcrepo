@@ -13,7 +13,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import type { Faculty as FacultyType } from '@/types';
 import { router } from '@inertiajs/react';
 import { Loader2, Pencil, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+import { refreshCsrfToken } from '@/lib/csrf';
 
 interface Program {
     id: number;
@@ -68,6 +70,7 @@ interface EditData {
     completed_month: number | null;
     completed_year: number | null;
     research_abstract: string | null;
+    research_manuscript_url?: string | null;
     research_manuscript: string | null;
     manuscript_unavailable: boolean;
     researchers: DraftResearcher[];
@@ -95,6 +98,7 @@ export default function ResearchUploadModal({
     onClose,
     onCreated,
 }: Props) {
+    const dialogContentRef = useRef<HTMLDivElement>(null);
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
@@ -105,6 +109,7 @@ export default function ResearchUploadModal({
     const [month, setMonth] = useState<string>('');
     const [year, setYear] = useState<string>(String(new Date().getFullYear()));
     const [abstract, setAbstract] = useState('');
+    const [manuscriptUrl, setManuscriptUrl] = useState('');
     const [researchers, setResearchers] = useState<DraftResearcher[]>([]);
     const [keywordNames, setKeywordNames] = useState<string[]>([]);
     const [panelistIds, setPanelistIds] = useState<number[]>([]);
@@ -127,6 +132,7 @@ export default function ResearchUploadModal({
         setMonth('');
         setYear(String(new Date().getFullYear()));
         setAbstract('');
+        setManuscriptUrl('');
         setResearchers([]);
         setKeywordNames([]);
         setPanelistIds([]);
@@ -162,6 +168,7 @@ export default function ResearchUploadModal({
                 setMonth(data.completed_month ? String(data.completed_month) : '');
                 setYear(data.completed_year ? String(data.completed_year) : '');
                 setAbstract(data.research_abstract ?? '');
+                setManuscriptUrl(data.research_manuscript_url ?? '');
                 setResearchers(Array.isArray(data.researchers) ? data.researchers : []);
                 setKeywordNames(Array.isArray(data.keyword_names) ? data.keyword_names : []);
                 setPanelistIds(Array.isArray(data.panelist_ids) ? data.panelist_ids : []);
@@ -221,6 +228,9 @@ export default function ResearchUploadModal({
         setKeywordNames((prev) => prev.filter((k) => k !== value));
     };
 
+    const allResearchersPostable =
+        researchers.length > 0 && researchers.every((researcher) => Boolean(researcher.first_name.trim()) && Boolean(researcher.last_name.trim()));
+
     const validate = (workflowAction: 'draft' | 'post'): string | null => {
         if (!title.trim()) return 'Research title is required.';
         if (!programId) return 'Program is required.';
@@ -243,45 +253,7 @@ export default function ResearchUploadModal({
 
     const hasTitleAndProgram = Boolean(title.trim()) && Boolean(programId);
 
-    const allResearchersPostable = useMemo(
-        () => researchers.length > 0 && researchers.every((r) => Boolean(r.first_name.trim()) && Boolean(r.last_name.trim())),
-        [researchers],
-    );
-
     const canSaveDraft = hasTitleAndProgram;
-
-    const canPostToRepository = useMemo(() => {
-        return (
-            (Boolean(title.trim()) &&
-                Boolean(programId) &&
-                Boolean(abstract.trim()) &&
-                Boolean(month) &&
-                Boolean(year.trim()) &&
-                allResearchersPostable &&
-                keywordNames.length > 0 &&
-                panelistIds.length > 0 &&
-                agendaIds.length > 0 &&
-                sdgIds.length > 0 &&
-                srigIds.length > 0 &&
-                manuscriptUnavailable) ||
-            Boolean(existingManuscriptUrl || manuscriptFile)
-        );
-    }, [
-        title,
-        programId,
-        abstract,
-        month,
-        year,
-        allResearchersPostable,
-        keywordNames.length,
-        panelistIds.length,
-        agendaIds.length,
-        sdgIds.length,
-        srigIds.length,
-        manuscriptFile,
-        manuscriptUnavailable,
-        existingManuscriptUrl,
-    ]);
 
     const handleClose = () => {
         if (submitting) return;
@@ -289,19 +261,33 @@ export default function ResearchUploadModal({
         onClose();
     };
 
-    const submitWithAction = (workflowAction: 'draft' | 'post') => {
-        const error = validate(workflowAction);
+    const submitDraft = async () => {
+        const error = validate('draft');
         setClientError(error);
-        if (error) return;
+        if (error) {
+            if (dialogContentRef.current) dialogContentRef.current.scrollTop = 0;
+            return;
+        }
+
+        setSubmitting(true);
+        setServerErrors({});
+        const csrfToken = await refreshCsrfToken();
+        if (!csrfToken) {
+            setSubmitting(false);
+            setClientError('Your session could not be refreshed. Refresh the page and try again.');
+            if (dialogContentRef.current) dialogContentRef.current.scrollTop = 0;
+            return;
+        }
 
         const payload: Record<string, unknown> = {
-            workflow_action: workflowAction,
+            workflow_action: 'draft',
             research_title: title.trim(),
             program_id: programId ? Number(programId) : null,
             research_adviser: currentFaculty.id,
             completed_month: month ? Number(month) : null,
             completed_year: year ? Number(year) : null,
             research_abstract: abstract.trim(),
+            research_manuscript_url: manuscriptUrl.trim() || null,
             researchers,
             keywords: keywordNames,
             panelists: panelistIds,
@@ -310,12 +296,11 @@ export default function ResearchUploadModal({
             srigs: srigIds,
             research_manuscript: manuscriptFile,
             manuscript_unavailable: manuscriptUnavailable,
+            _token: csrfToken,
         };
 
         if (researchId) payload._method = 'put';
 
-        setSubmitting(true);
-        setServerErrors({});
         router.post(researchId ? `/research/${researchId}` : '/research', payload as never, {
             forceFormData: true,
             preserveScroll: true,
@@ -326,6 +311,7 @@ export default function ResearchUploadModal({
             },
             onError: (errors) => {
                 setServerErrors(errors as Record<string, string>);
+                if (dialogContentRef.current) dialogContentRef.current.scrollTop = 0;
             },
             onFinish: () => setSubmitting(false),
         });
@@ -342,12 +328,7 @@ export default function ResearchUploadModal({
 
     const handleSaveDraft = () => {
         if (!canSaveDraft || submitting || loading) return;
-        submitWithAction('draft');
-    };
-
-    const handlePostToRepository = () => {
-        if (!canPostToRepository || submitting || loading) return;
-        submitWithAction('post');
+        submitDraft();
     };
 
     return (
@@ -357,12 +338,10 @@ export default function ResearchUploadModal({
                 if (!v) handleClose();
             }}
         >
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[900px]">
+            <DialogContent ref={dialogContentRef} className="max-h-[90vh] overflow-y-auto sm:max-w-[900px]">
                 <DialogHeader>
                     <DialogTitle>{researchId ? 'Edit Draft' : 'Upload Research'}</DialogTitle>
-                    <DialogDescription>
-                        {researchId ? 'Complete this draft or post it to the repository.' : 'Add a new research entry to the repository.'}
-                    </DialogDescription>
+                    <DialogDescription>{researchId ? 'Continue editing this research draft.' : 'Add a new research draft.'}</DialogDescription>
                 </DialogHeader>
 
                 <form
@@ -457,6 +436,19 @@ export default function ResearchUploadModal({
                                 aria-invalid={!!serverErrors.research_abstract}
                             />
                             {serverErrors.research_abstract && <p className="text-xs text-red-600">{serverErrors.research_abstract}</p>}
+                        </div>
+
+                        <div className="space-y-2 md:col-span-2">
+                            <Label htmlFor="research_manuscript_url">Full Manuscript URL</Label>
+                            <Input
+                                id="research_manuscript_url"
+                                type="url"
+                                value={manuscriptUrl}
+                                onChange={(e) => setManuscriptUrl(e.currentTarget.value)}
+                                placeholder="https://"
+                                aria-invalid={!!serverErrors.research_manuscript_url}
+                            />
+                            {serverErrors.research_manuscript_url && <p className="text-xs text-red-600">{serverErrors.research_manuscript_url}</p>}
                         </div>
                     </div>
 
@@ -613,16 +605,6 @@ export default function ResearchUploadModal({
                                 </span>
                             </TooltipTrigger>
                             <TooltipContent side="top">Title and Program are required to save draft</TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <span className="inline-flex">
-                                    <Button type="button" disabled={!canPostToRepository || submitting || loading} onClick={handlePostToRepository}>
-                                        Post to Repository
-                                    </Button>
-                                </span>
-                            </TooltipTrigger>
-                            <TooltipContent side="top">All posting requirements must be met</TooltipContent>
                         </Tooltip>
                     </DialogFooter>
                 </form>
