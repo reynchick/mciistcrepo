@@ -1,9 +1,10 @@
 import { router, useForm } from '@inertiajs/react'
-import { Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import HeadingSmall from '@/components/heading-small'
 import ConfirmationModal from '@/components/modals/confirmation-modal'
+import SearchBar from '@/components/shared/search-bar'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -108,27 +109,57 @@ export function CustomAlignmentSection({ category, onDeleted }: { category: Cust
   const categoryHasEntries = entries.length > 0
 
   return (
-    <Card>
-      <CardHeader className="flex flex-col items-start justify-between gap-4 sm:flex-row">
-        <div>
-          <CardTitle>{category.name} entries</CardTitle>
-          <CardDescription>{category.description || 'Custom alignment category. Entries are not yet available in research upload and edit forms.'}</CardDescription>
+    <div>
+      {/* Header: same HeadingSmall + count as the built-in tabs, category actions on the right */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <HeadingSmall
+            title={`${category.name} entries`}
+            description={category.description || 'Custom alignment category. Entries are not yet available in research upload and edit forms.'}
+          />
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            {entries.length} {label} {entries.length === 1 ? 'entry' : 'entries'} found
+          </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setEditCategoryOpen(true)}><Pencil className="mr-2 size-4" />Edit category</Button>
-          <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setDeleteCategoryOpen(true)}><Trash2 className="mr-2 size-4" />Delete category</Button>
-          <Button onClick={() => setCreateOpen(true)}><Plus className="mr-2 size-4" />Add entry</Button>
+        <div className="flex shrink-0 gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            className="rounded-lg"
+            onClick={() => setEditCategoryOpen(true)}
+            title="Edit category"
+            aria-label="Edit category"
+          >
+            <Pencil className="size-4" />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="rounded-lg text-destructive hover:bg-red-50 hover:text-red-700"
+            onClick={() => setDeleteCategoryOpen(true)}
+            title="Delete category"
+            aria-label="Delete category"
+          >
+            <Trash2 className="size-4" />
+          </Button>
         </div>
-      </CardHeader>
-      <CardContent>
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${label} code, title, or description...`} className="pl-9 pr-9" />
-            {search ? <button type="button" onClick={() => setSearch('')} aria-label={`Clear ${label} search`} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted"><X className="size-4" /></button> : null}
-          </div>
+      </div>
+
+      {/* Search on the left, Sort + Add on the right (same as built-in tabs) */}
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <SearchBar
+          initialValue={search}
+          placeholder={`Search ${label} code, title, or description...`}
+          onSubmit={(query) => setSearch(query)}
+          logEndpoint={null}
+          className="w-full sm:w-3/5 sm:flex-none"
+        />
+
+        <div className="flex w-full gap-3 sm:ml-auto sm:w-auto sm:items-center">
           <Select value={sort} onValueChange={(value) => setSort(value as SortOrder)}>
-            <SelectTrigger className="w-full sm:w-52"><SelectValue placeholder="Sort entries" /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-52">
+              <SelectValue placeholder="Sort entries" />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="code-asc">Code order</SelectItem>
               <SelectItem value="code-desc">Code order, descending</SelectItem>
@@ -137,23 +168,48 @@ export function CustomAlignmentSection({ category, onDeleted }: { category: Cust
               <SelectItem value="unused">Unused only</SelectItem>
             </SelectContent>
           </Select>
+          <Button className="shrink-0" onClick={() => setCreateOpen(true)}>
+            <Plus className="mr-2 size-4" />
+            Add entry
+          </Button>
         </div>
+      </div>
+
+      <div className="mt-4 min-w-0">
         {visibleEntries.length ? (
           <div className="overflow-x-auto rounded-md border">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-muted-foreground">
-                <tr><th className="px-4 py-3 font-medium">Name / code</th><th className="px-4 py-3 font-medium">Description</th><th className="px-4 py-3 font-medium">Used by research</th><th className="px-4 py-3 text-right font-medium">Actions</th></tr>
+                <tr>
+                  <th className="px-4 py-3 font-medium">Name / code</th>
+                  <th className="px-4 py-3 font-medium">Description</th>
+                  <th className="px-4 py-3 font-medium">Used by research</th>
+                  <th className="px-4 py-3 text-right font-medium">Actions</th>
+                </tr>
               </thead>
               <tbody className="divide-y">
                 {visibleEntries.map((entry) => (
                   <tr key={entry.id}>
                     <td className="px-4 py-3 font-medium">{entry.name}</td>
                     <td className="max-w-lg px-4 py-3 text-muted-foreground">{entry.description || '—'}</td>
-                    <td className="px-4 py-3">Used in {entry.researches_count} research record{entry.researches_count === 1 ? '' : 's'}</td>
                     <td className="px-4 py-3">
-                      <div className="flex justify-end gap-2">
-                        <Button variant="ghost" size="icon" onClick={() => setEditing(entry)} title={`Edit ${entry.name}`} aria-label={`Edit ${entry.name}`}><Pencil className="size-4" /></Button>
-                        <Button variant="ghost" size="icon" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setDeleting(entry)} title={`Delete ${entry.name}`} aria-label={`Delete ${entry.name}`}><Trash2 className="size-4" /></Button>
+                      Used in {entry.researches_count} research record{entry.researches_count === 1 ? '' : 's'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-1">
+                        <Button variant="ghost" size="icon" onClick={() => setEditing(entry)} title={`Edit ${entry.name}`} aria-label={`Edit ${entry.name}`}>
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                          onClick={() => setDeleting(entry)}
+                          title={`Delete ${entry.name}`}
+                          aria-label={`Delete ${entry.name}`}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -161,8 +217,12 @@ export function CustomAlignmentSection({ category, onDeleted }: { category: Cust
               </tbody>
             </table>
           </div>
-        ) : <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">{entries.length ? `No ${label} entries match your search and filter.` : `No ${label} entries have been added yet.`}</div>}
-      </CardContent>
+        ) : (
+          <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
+            {entries.length ? `No ${label} entries match your search and filter.` : `No ${label} entries have been added yet.`}
+          </div>
+        )}
+      </div>
 
       <CustomEntryDialog category={category} open={createOpen} onOpenChange={setCreateOpen} />
       <CustomEntryDialog key={editing?.id ?? 'none'} category={category} entry={editing} open={editing !== null} onOpenChange={(open) => { if (!open) setEditing(null) }} />
@@ -192,7 +252,7 @@ export function CustomAlignmentSection({ category, onDeleted }: { category: Cust
         confirmDisabled={categoryHasEntries}
         onConfirm={() => destroyRequest(`${BASE_URL}/${category.id}`, onDeleted)}
       />
-    </Card>
+    </div>
   )
 }
 

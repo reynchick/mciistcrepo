@@ -254,15 +254,17 @@ export default function ManageResearch({ researches, filters, programs, facultie
                                                 <TableCell className="whitespace-nowrap text-right">
                                                     {r.status === 'archived' ? (
                                                         <Button
-                                                            size="sm"
+                                                            size="icon"
                                                             variant="outline"
+                                                            title={`Restore ${r.research_title}`}
+                                                            aria-label={`Restore ${r.research_title}`}
+                                                            className="shrink-0"
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
                                                                 setRestoringResearch(r);
                                                             }}
                                                         >
-                                                            <RotateCcw className="mr-1.5 size-3.5" />
-                                                            Restore
+                                                            <RotateCcw className="size-4" />
                                                         </Button>
                                                     ) : (
                                                         <div className="-mr-2.5 inline-flex items-center justify-end gap-0">

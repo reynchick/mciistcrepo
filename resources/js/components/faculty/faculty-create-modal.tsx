@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
 import { router, useForm } from '@inertiajs/react'
-import { Briefcase, Camera, Save, User, UserPlus } from 'lucide-react'
+import { Briefcase, Camera, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import InputError from '@/components/input-error'
+import { FacultyPhotoPlaceholder } from './faculty-photo'
 import FacultyTagInput from './faculty-tag-input'
 
 interface Props {
@@ -102,7 +103,7 @@ export default function FacultyCreateModal({ open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[min(90dvh,720px)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:!max-w-5xl">
         <DialogHeader className="border-b bg-muted/30 px-6 py-5 pr-12">
-          <DialogTitle className="flex items-center gap-2"><UserPlus className="size-5 text-primary" />Add new faculty member</DialogTitle>
+          <DialogTitle>Add new faculty member</DialogTitle>
           <DialogDescription>Create a faculty profile without leaving the directory.</DialogDescription>
         </DialogHeader>
 
@@ -145,11 +146,11 @@ export default function FacultyCreateModal({ open, onOpenChange }: Props) {
 
                 <div className="relative">
                   <input ref={fileInputRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={handlePhotoChange} />
-                  <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-muted">
+                  <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
                     {photoPreview ? (
                       <img src={photoPreview} alt="New profile preview" className="h-full w-full object-cover" />
                     ) : (
-                      <User className="h-12 w-12 text-muted-foreground" aria-hidden="true" />
+                      <FacultyPhotoPlaceholder size="lg" />
                     )}
                   </div>
                   <button

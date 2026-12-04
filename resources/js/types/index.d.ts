@@ -67,6 +67,7 @@ export type SharedData = {
     quote?: { message: string; author: string };
     sidebarOpen?: boolean;
     active_role?: string | null;
+    ownFaculty?: { id: number; faculty_id: string } | null;
     auth: Auth;
     flash?: { success?: string | null; error?: string | null };
     [key: string]: unknown;

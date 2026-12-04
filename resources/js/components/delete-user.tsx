@@ -27,7 +27,9 @@ export default function DeleteUser() {
 
                 <Dialog open={open} onOpenChange={setOpen}>
                     <DialogTrigger asChild>
-                        <Button variant="destructive">Delete account</Button>
+                        <Button variant="destructive" className="dark:bg-red-600 dark:text-white dark:hover:bg-red-500">
+                            Delete account
+                        </Button>
                     </DialogTrigger>
                     <DialogContent>
                         <ModalHeader
@@ -55,7 +57,7 @@ export default function DeleteUser() {
                                         dialog so you can confirm the deletion.
                                     </div>
 
-                                    <div className="flex gap-2 justify-end">
+                                    <div className="flex justify-end gap-2">
                                         <DialogClose asChild>
                                             <Button variant="outline" onClick={() => resetAndClearErrors()}>
                                                 Cancel

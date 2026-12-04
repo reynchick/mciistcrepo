@@ -47,12 +47,6 @@ class FacultyController extends Controller
         return Inertia::render('faculty/index', [
             'faculties' => $faculties,
             'filters' => $request->only(['search', 'designation', 'per_page']),
-            // The directory gives a Faculty user one explicit route to their
-            // own profile only.  Do not expose an edit target for any other
-            // directory entry or for another active role.
-            'ownFaculty' => $request->user()?->isActingAs('Faculty')
-                ? $request->user()->faculty()->select('id', 'faculty_id')->first()
-                : null,
         ]);
     }
 

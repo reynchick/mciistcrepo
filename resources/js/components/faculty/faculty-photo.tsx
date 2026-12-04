@@ -1,5 +1,23 @@
 import { cn } from "@/lib/utils";
-import { User } from "lucide-react";
+import { UserRound } from "lucide-react";
+
+type PlaceholderSize = 'sm' | 'md' | 'lg';
+
+const placeholderClasses: Record<PlaceholderSize, string> = {
+    sm: 'size-4',
+    md: 'size-5',
+    lg: 'size-7',
+};
+
+export function FacultyPhotoPlaceholder({ size = 'md' }: { size?: PlaceholderSize }) {
+    return (
+        <UserRound
+            aria-hidden="true"
+            className={placeholderClasses[size]}
+            strokeWidth={1.5}
+        />
+    );
+}
 
 interface Props {
     imageUrl?: string | null;
@@ -24,7 +42,7 @@ export default function FacultyPhoto({ imageUrl, size = 'lg', shape = 'circle', 
         return (
             <div
                 className={cn(
-                    "relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-gray-100 dark:bg-slate-900",
+                    "relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-slate-100 dark:bg-slate-900",
                     className
                 )}
             >
@@ -35,8 +53,8 @@ export default function FacultyPhoto({ imageUrl, size = 'lg', shape = 'circle', 
                         className="absolute inset-0 h-full w-full object-cover object-top"
                     />
                 ) : (
-                    <div className="flex h-full w-full items-center justify-center text-gray-400">
-                        <User className="h-16 w-16" />
+                    <div className="flex h-full w-full items-center justify-center text-slate-400 dark:text-slate-500">
+                        <FacultyPhotoPlaceholder size="lg" />
                     </div>
                 )}
             </div>
@@ -46,7 +64,7 @@ export default function FacultyPhoto({ imageUrl, size = 'lg', shape = 'circle', 
     return (
         <div
             className={cn(
-                "overflow-hidden rounded-full border border-gray-200 bg-gray-50 flex-shrink-0",
+                "overflow-hidden rounded-full border border-slate-200 bg-slate-100 flex-shrink-0 dark:border-slate-700 dark:bg-slate-800",
                 sizeClasses[size],
                 className
             )}
@@ -58,8 +76,8 @@ export default function FacultyPhoto({ imageUrl, size = 'lg', shape = 'circle', 
                     className="h-full w-full object-cover"
                 />
             ) : (
-                <div className="flex h-full items-center justify-center bg-gray-100 text-gray-400">
-                    <User className={size === 'sm' ? "h-5 w-5" : "h-8 w-8"} />
+                <div className="flex h-full items-center justify-center text-slate-400 dark:text-slate-500">
+                    <FacultyPhotoPlaceholder size={size === 'sm' ? 'sm' : size === 'xl' ? 'lg' : 'md'} />
                 </div>
             )}
         </div>

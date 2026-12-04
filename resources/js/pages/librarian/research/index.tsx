@@ -177,7 +177,7 @@ export default function LibrarianResearchIndex({
                         <div className="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{flash.success}</div>
                     )}
 
-                    {/* Search bar (60%) on the left, filter icon + Upload Research pushed to the far right */}
+                    {/* Search bar (60%) on the left, Upload Research + filter icon pushed to the far right */}
                     <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="w-full sm:w-[60%]">
                             <SearchBar
@@ -187,6 +187,10 @@ export default function LibrarianResearchIndex({
                             />
                         </div>
                         <div className="flex items-center gap-2 sm:ml-auto">
+                            <Button onClick={() => setShowUpload(true)}>
+                                <Upload className="mr-1.5 size-4" />
+                                Upload Research
+                            </Button>
                             <Button
                                 type="button"
                                 variant="outline"
@@ -201,10 +205,6 @@ export default function LibrarianResearchIndex({
                                         {activeFilterCount}
                                     </span>
                                 )}
-                            </Button>
-                            <Button onClick={() => setShowUpload(true)}>
-                                <Upload className="mr-1.5 size-4" />
-                                Upload Research
                             </Button>
                         </div>
                     </div>

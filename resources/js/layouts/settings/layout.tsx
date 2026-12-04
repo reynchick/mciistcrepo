@@ -1,59 +1,21 @@
-import Heading from '@/components/heading';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
-import { cn } from '@/lib/utils';
-import { appearance } from '@/routes';
-import { edit } from '@/routes/profile';
-import { type NavItem } from '@/types';
-import { Link } from '@inertiajs/react';
-import { type PropsWithChildren } from 'react';
+import { type ReactNode } from 'react';
 
-const sidebarNavItems: NavItem[] = [
-    {
-        title: 'Profile',
-        href: edit(),
-    },
-    {
-        title: 'Appearance',
-        href: appearance(),
-    },
-];
+type Props = {
+    children: ReactNode;
+    headerAction?: ReactNode;
+};
 
-export default function SettingsLayout({ children }: PropsWithChildren) {
-    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
-
+export default function SettingsLayout({ children, headerAction }: Props) {
     return (
-        <div className="px-4 py-6">
-            <Heading title="Settings" description="Manage your profile and account settings" />
-
-            <div className="flex flex-col lg:flex-row lg:space-x-12">
-                <aside className="w-full max-w-xl lg:w-48">
-                    <nav className="flex flex-col space-y-1 space-x-0">
-                        {sidebarNavItems.map((item, index) => (
-                            <Button
-                                key={`${typeof item.href === 'string' ? item.href : item.href.url}-${index}`}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                className={cn('w-full justify-start', {
-                                    'bg-muted': currentPath === (typeof item.href === 'string' ? item.href : item.href.url),
-                                })}
-                            >
-                                <Link href={typeof item.href === 'string' ? item.href : item.href.url} prefetch>
-                                    {item.icon && <item.icon className="h-4 w-4" />}
-                                    {item.title}
-                                </Link>
-                            </Button>
-                        ))}
-                    </nav>
-                </aside>
-
-                <Separator className="my-6 lg:hidden" />
-
-                <div className="flex-1 md:max-w-2xl">
-                    <section className="max-w-xl space-y-12">{children}</section>
+        <div className="space-y-6 px-4 py-6 sm:px-6">
+            <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="space-y-0.5">
+                    <h2 className="text-xl font-semibold tracking-tight">Settings</h2>
+                    <p className="text-sm text-muted-foreground">Manage your profile and account settings</p>
                 </div>
-            </div>
+                {headerAction}
+            </header>
+            <section className="space-y-4">{children}</section>
         </div>
     );
 }

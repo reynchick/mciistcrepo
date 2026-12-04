@@ -119,8 +119,8 @@ export function NavMain({ items = [] }: { items?: Array<MenuItem | NavItem> }) {
                 className={cn(
                   'px-4 py-3 gap-3',
                   active
-                    ? 'border-l-4 border-primary bg-primary/10 text-primary'
-                    : 'text-white',
+                    ? 'bg-primary/10 text-primary dark:bg-white/15 dark:text-white'
+                    : 'text-white dark:text-white/80',
                 )}
                 aria-expanded={item.submenu && item.submenu.length ? !!openIds[item.id] : undefined}
               >

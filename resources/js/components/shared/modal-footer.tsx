@@ -1,3 +1,4 @@
+
 import { DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -24,7 +25,7 @@ export default function ModalFooter({
   className,
 }: ModalFooterProps) {
   return (
-    <DialogFooter className={cn('gap-2 sm:gap-0', className)}>
+    <DialogFooter className={cn('gap-3', className)}>
       <Button
         type="button"
         variant="outline"
@@ -33,6 +34,7 @@ export default function ModalFooter({
       >
         {cancelText}
       </Button>
+
       <Button
         type="button"
         variant={danger ? 'destructive' : 'default'}
