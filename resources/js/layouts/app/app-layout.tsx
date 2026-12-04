@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import AppLogo from '@/components/app-logo'
-import { usePermissions } from '@/hooks/use-permissions'
 import { Link, router, usePage } from '@inertiajs/react'
 import { Fragment, memo, useEffect } from 'react'
 
@@ -43,10 +42,10 @@ function RouterSidebarCloser() {
 function AppLayout({ children, title = '', hideSidebar = false, headerContent }: AppLayoutProps) {
   const {
     url,
-    props: { auth, ownFaculty },
+    props: { auth, ownFaculty, active_role },
   } = usePage<SharedData>()
-  const { isFaculty } = usePermissions()
-  const showViewProfile = isFaculty() && !!ownFaculty
+  const isFacultyDirectory = url.split('?')[0] === '/faculty/faculty-list'
+  const showViewProfile = active_role === 'Faculty' && isFacultyDirectory && !!ownFaculty
 
   const pageTitle = getPageTitle(title, url)
   const breadcrumbs = getBreadcrumbs(pageTitle, url, hideSidebar)
