@@ -143,12 +143,17 @@ export type Research = {
     id: number;
     research_title: string;
     research_abstract: string;
+    research_manuscript_url?: string | null;
     status?: string | null;
     completed_year?: number | null;
     completed_month?: number | null;
     program_id?: number | null;
     research_adviser?: number | null;
+    research_manuscript_url?: string | null;
     research_manuscript?: string | null;
+    hardbound_location?: string | null;
+    available_in_main_library?: boolean;
+    available_in_cic_library?: boolean;
     manuscript_unavailable?: boolean;
     panelists_unavailable?: boolean;
     researchers?: Researcher[];

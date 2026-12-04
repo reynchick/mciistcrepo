@@ -197,6 +197,7 @@ class ResearchSaveDecisionService
             'completed_month',
             'completed_year',
             'research_abstract',
+            'research_manuscript_url',
         ]);
 
         $research->fill($attributes);

@@ -61,6 +61,7 @@ type ResearchFormData = {
   completed_month?: number
   completed_year?: number
   research_abstract: string
+  research_manuscript_url?: string | null
   updated_at?: string | null
   researchers: ResearcherInput[]
   keyword_names: string[]
@@ -100,6 +101,7 @@ export default function ResearchForm({ mode, research, faculties, programs, keyw
     completed_month: research?.completed_month ?? undefined,
     completed_year: research?.completed_year ?? new Date().getFullYear(),
     research_abstract: research?.research_abstract ?? '',
+    research_manuscript_url: research?.research_manuscript_url ?? '',
     updated_at: research?.updated_at ?? null,
     researchers: Array.isArray(research?.researchers) ? (research?.researchers as ResearcherInput[]) : [],
     keyword_names: Array.isArray(research?.keywords) ? ((research?.keywords as { keyword_name: string }[]).map((k) => k.keyword_name)) : [],
@@ -122,6 +124,7 @@ export default function ResearchForm({ mode, research, faculties, programs, keyw
       if (parsed.completed_month !== undefined) setData('completed_month', parsed.completed_month ?? undefined)
       if (parsed.completed_year !== undefined) setData('completed_year', parsed.completed_year ?? undefined)
       if (parsed.research_abstract !== undefined) setData('research_abstract', parsed.research_abstract ?? '')
+      if (parsed.research_manuscript_url !== undefined) setData('research_manuscript_url', parsed.research_manuscript_url ?? '')
       if (parsed.updated_at !== undefined) setData('updated_at', parsed.updated_at ?? null)
       if (parsed.researchers !== undefined) setData('researchers', parsed.researchers ?? [])
       if (parsed.keyword_names !== undefined) setData('keyword_names', parsed.keyword_names ?? [])
@@ -143,6 +146,7 @@ export default function ResearchForm({ mode, research, faculties, programs, keyw
           completed_month: data.completed_month ?? undefined,
           completed_year: data.completed_year ?? undefined,
           research_abstract: data.research_abstract ?? '',
+          research_manuscript_url: data.research_manuscript_url ?? '',
           updated_at: data.updated_at ?? null,
           researchers: data.researchers ?? [],
           keyword_names: data.keyword_names ?? [],
@@ -255,6 +259,7 @@ export default function ResearchForm({ mode, research, faculties, programs, keyw
     if (data.completed_month) formData.append('completed_month', String(data.completed_month))
     if (data.completed_year) formData.append('completed_year', String(data.completed_year))
     formData.append('research_abstract', data.research_abstract ?? '')
+    formData.append('research_manuscript_url', data.research_manuscript_url?.trim() ?? '')
 
     ;(data.researchers ?? []).forEach((researcher, index) => {
       formData.append(`researchers[${index}][id]`, researcher.id ? String(researcher.id) : '')

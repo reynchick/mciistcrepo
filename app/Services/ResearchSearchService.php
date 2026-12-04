@@ -7,6 +7,7 @@ use App\Models\Research;
 use App\Models\Keyword;
 use App\Models\Faculty;
 use App\Models\Researcher;
+use App\Models\ResearchMetadataValue;
 use App\Models\KeywordSearchLog;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -36,6 +37,22 @@ class ResearchSearchService
                 'type' => 'keyword',
             ]);
         $suggestions = $suggestions->concat($keywords);
+
+        // Dublin Core subjects for posted, active research
+        $subjects = ResearchMetadataValue::query()
+            ->whereRaw('LOWER(research_metadata_values.term) = ?', ['subject'])
+            ->whereRaw('LOWER(research_metadata_values.value) LIKE ?', ["%{$searchTerm}%"])
+            ->whereHas('research', fn ($researchQuery) => $researchQuery->posted()->whereNull('archived_at'))
+            ->select('value')
+            ->distinct()
+            ->orderBy('value')
+            ->limit(5)
+            ->get()
+            ->map(fn ($subject) => [
+                'name' => $subject->value . ' (Subject)',
+                'type' => 'subject',
+            ]);
+        $suggestions = $suggestions->concat($subjects);
 
         // Research titles - case insensitive
         $researches = Research::posted()

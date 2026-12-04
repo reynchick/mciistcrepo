@@ -278,6 +278,7 @@ test('staff upload records explicit unavailable markers for panelists and docume
         'workflow_action' => 'draft',
         'research_title' => 'Unavailable Fields Research',
         'program_id' => $program->id,
+        'research_manuscript_url' => 'https://repository.example.org/full-manuscript',
         'panelists_unavailable' => true,
         'manuscript_unavailable' => true,
     ])->assertSessionHasNoErrors();
@@ -285,6 +286,7 @@ test('staff upload records explicit unavailable markers for panelists and docume
     $research = Research::where('research_title', 'Unavailable Fields Research')->firstOrFail();
     expect($research->panelists_unavailable)->toBeTrue()
         ->and($research->manuscript_unavailable)->toBeTrue()
+        ->and($research->research_manuscript_url)->toBe('https://repository.example.org/full-manuscript')
         ->and($research->panelists()->count())->toBe(0)
         ->and($research->research_manuscript)->toBeNull();
 });
@@ -349,6 +351,8 @@ test('librarian can mark a manuscript unavailable when creating research', funct
         'research_title' => 'Librarian Unavailable Manuscript Research',
         'program_id' => $program->id,
         'research_adviser' => $adviser->id,
+        'available_in_main_library' => false,
+        'available_in_cic_library' => false,
         'manuscript_unavailable' => true,
     ])->assertSessionHasNoErrors();
 
@@ -448,14 +452,18 @@ test('edit data endpoint is not cacheable', function () {
 
 test('staff can load the full editor data for a posted research', function () {
     ['research' => $research] = seedManageResearchFixtures();
-    $research->update(['status' => ResearchStatus::POSTED]);
+    $research->update([
+        'status' => ResearchStatus::POSTED,
+        'research_manuscript_url' => 'https://repository.example.org/full-manuscript',
+    ]);
     $staff = User::factory()->asMCIISStaff()->create();
 
     $this->actingAs($staff)->getJson("/research/{$research->id}/edit-data")
         ->assertOk()
         ->assertJsonPath('data.id', $research->id)
         ->assertJsonPath('data.status', 'posted')
-        ->assertJsonPath('data.research_title', $research->research_title);
+        ->assertJsonPath('data.research_title', $research->research_title)
+        ->assertJsonPath('data.research_manuscript_url', 'https://repository.example.org/full-manuscript');
 });
 
 test('staff save keeps an incomplete draft as draft with only title and program', function () {
@@ -493,6 +501,7 @@ test('staff can update all research attributes and see them persisted', function
         'completed_month' => 6,
         'completed_year' => 2024,
         'research_abstract' => 'Updated abstract text.',
+        'research_manuscript_url' => 'https://repository.example.org/updated-manuscript',
         'researchers' => [
             ['first_name' => 'John', 'last_name' => 'Smith', 'email' => 'js@usep.edu.ph'],
         ],
@@ -510,6 +519,7 @@ test('staff can update all research attributes and see them persisted', function
     expect($research->completed_month)->toBe(6);
     expect($research->completed_year)->toBe(2024);
     expect($research->research_abstract)->toBe('Updated abstract text.');
+    expect($research->research_manuscript_url)->toBe('https://repository.example.org/updated-manuscript');
 
     expect($research->researchers()->count())->toBe(1);
     expect($research->researchers()->first()->first_name)->toBe('John');
@@ -534,6 +544,7 @@ test('removing the manuscript and uploading a replacement saves the new file and
         'research_adviser' => $research->research_adviser,
         'published_year' => $research->published_year,
         'research_abstract' => $research->research_abstract,
+        'research_manuscript_url' => null,
         'researchers' => [
             ['id' => $existingResearcher->id, 'first_name' => $existingResearcher->first_name, 'last_name' => $existingResearcher->last_name, 'email' => $existingResearcher->email],
         ],
@@ -663,7 +674,8 @@ test('librarian research creation stores only submitted catalog terms', function
                 ['first_name' => 'Ana', 'last_name' => 'Cruz'],
             ],
             'hardbound_location' => 'Shelf C',
-            'physical_availability' => true,
+            'available_in_main_library' => true,
+            'available_in_cic_library' => false,
             'metadata' => [
                 ['term' => 'subject', 'value' => 'Research repositories'],
                 ['term' => 'identifier', 'value' => 'LIB-2025-01'],
@@ -682,8 +694,38 @@ test('librarian research creation stores only submitted catalog terms', function
             'identifier' => 'LIB-2025-01',
         ])
         ->and($research->hardbound_location)->toBe('Shelf C')
-        ->and($research->physical_availability)->toBeTrue()
+        ->and($research->available_in_main_library)->toBeTrue()
+        ->and($research->available_in_cic_library)->toBeFalse()
         ->and($research->researchers()->first()->full_name)->toBe('Ana Cruz');
+});
+
+test('only librarians can set library availability when creating or editing research', function () {
+    $program = Program::factory()->create();
+    $staff = User::factory()->asMCIISStaff()->create();
+
+    $this->actingAs($staff)->from('/staff/research')->post('/research', [
+        'workflow_action' => 'draft',
+        'research_title' => 'Staff Cannot Set Library Availability',
+        'program_id' => $program->id,
+        'available_in_main_library' => true,
+        'available_in_cic_library' => true,
+    ])->assertSessionHasErrors(['available_in_main_library', 'available_in_cic_library']);
+
+    $research = Research::factory()->create([
+        'available_in_main_library' => false,
+        'available_in_cic_library' => false,
+    ]);
+
+    $this->actingAs($staff)->from('/staff/research')->put("/research/{$research->id}", [
+        'workflow_action' => 'staff_save',
+        'research_title' => $research->research_title,
+        'program_id' => $research->program_id,
+        'available_in_main_library' => true,
+        'available_in_cic_library' => true,
+    ])->assertSessionHasErrors(['available_in_main_library', 'available_in_cic_library']);
+
+    expect($research->refresh()->available_in_main_library)->toBeFalse()
+        ->and($research->available_in_cic_library)->toBeFalse();
 });
 
 test('librarian can edit the full research record and catalog metadata', function () {
@@ -694,7 +736,8 @@ test('librarian can edit the full research record and catalog metadata', functio
         'research_adviser' => $adviser->id,
         'research_title' => 'Before librarian edit',
         'hardbound_location' => 'Shelf A',
-        'physical_availability' => false,
+        'available_in_main_library' => false,
+        'available_in_cic_library' => false,
     ]);
     $researcher = $research->researchers()->create([
         'first_name' => 'Ana',
@@ -743,7 +786,8 @@ test('librarian can edit the full research record and catalog metadata', functio
             ['term' => 'description', 'value' => 'Additional catalog note'],
         ],
         'hardbound_location' => 'Shelf B',
-        'physical_availability' => true,
+        'available_in_main_library' => true,
+        'available_in_cic_library' => true,
         'manuscript_unavailable' => false,
     ])->assertSessionHasNoErrors();
 
@@ -751,7 +795,8 @@ test('librarian can edit the full research record and catalog metadata', functio
     expect($research->research_title)->toBe('After librarian edit')
         ->and($research->research_abstract)->toBe('The core abstract remains authoritative.')
         ->and($research->hardbound_location)->toBe('Shelf B')
-        ->and($research->physical_availability)->toBeTrue()
+        ->and($research->available_in_main_library)->toBeTrue()
+        ->and($research->available_in_cic_library)->toBeTrue()
         ->and($research->metadataValues()->orderBy('term')->pluck('term')->all())->toBe(['description', 'subject'])
         ->and($research->metadataValues()->where('term', 'description')->value('value'))->toBe('Additional catalog note')
         ->and($research->metadataValues()->whereIn('term', ['title', 'creator', 'date'])->count())->toBe(0);

@@ -40,11 +40,56 @@ test('browse only shows posted research items', function () {
         );
 });
 
+test('browse search matches subject metadata but not other catalog metadata', function () {
+    $subjectMatch = Research::factory()->posted()->create([
+        'research_title' => 'Unrelated Research Title',
+        'research_abstract' => 'An unrelated abstract.',
+    ]);
+    $subjectMatch->metadataValues()->create([
+        'term' => 'subject',
+        'value' => 'Community Health Equity',
+    ]);
+
+    $otherMetadataMatch = Research::factory()->posted()->create([
+        'research_title' => 'Another Unrelated Research Title',
+        'research_abstract' => 'Another unrelated abstract.',
+    ]);
+    $otherMetadataMatch->metadataValues()->create([
+        'term' => 'description',
+        'value' => 'Community Health Equity',
+    ]);
+
+    $this->get('/browse?search=community%20health')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('researches.data', 1)
+            ->where('researches.data.0.id', $subjectMatch->id)
+        );
+});
+
+test('search suggestions include subject metadata from posted research', function () {
+    $research = Research::factory()->posted()->create([
+        'research_title' => 'Unrelated Research Title',
+    ]);
+    $research->metadataValues()->create([
+        'term' => 'subject',
+        'value' => 'Community Health Equity',
+    ]);
+
+    $this->getJson('/api/search-suggestions?q=community%20health')
+        ->assertOk()
+        ->assertJsonFragment([
+            'name' => 'Community Health Equity (Subject)',
+            'type' => 'subject',
+        ]);
+});
+
 test('posted research details endpoint returns core data without duplicate metadata rows', function () {
     $research = Research::factory()->posted()->create([
         'research_title' => 'Posted Details Payload',
         'hardbound_location' => 'Library shelf A',
-        'physical_availability' => true,
+        'available_in_main_library' => true,
+        'available_in_cic_library' => false,
     ]);
     $this->getJson("/research/{$research->id}/details")
         ->assertOk()
@@ -53,10 +98,57 @@ test('posted research details endpoint returns core data without duplicate metad
         ->assertJsonPath('data.status', ResearchStatus::POSTED->value)
         ->assertJsonPath('data.metadata_values', [])
         ->assertJsonPath('data.hardbound_location', 'Library shelf A')
-        ->assertJsonPath('data.physical_availability', true)
+        ->assertJsonPath('data.available_in_main_library', true)
+        ->assertJsonPath('data.available_in_cic_library', false)
         ->assertJsonPath('data.has_manuscript', false)
         ->assertJsonPath('data.can_view_activity', false)
         ->assertJsonMissingPath('data.research_manuscript');
+});
+
+test('full manuscript URL is returned only to faculty, staff, and librarians', function () {
+    $research = Research::factory()->posted()->create([
+        'research_manuscript_url' => 'https://repository.example.org/full-manuscript',
+        'available_in_main_library' => true,
+        'available_in_cic_library' => true,
+    ]);
+
+    $this->getJson("/research/{$research->id}/details")
+        ->assertOk()
+        ->assertJsonPath('data.available_in_main_library', true)
+        ->assertJsonPath('data.available_in_cic_library', true)
+        ->assertJsonMissingPath('data.research_manuscript_url');
+
+    $student = User::factory()->asStudent()->create([
+        'student_access_approved' => true,
+        'student_access_approved_at' => now(),
+    ]);
+    $this->actingAs($student)
+        ->getJson("/research/{$research->id}/details")
+        ->assertOk()
+        ->assertJsonPath('data.available_in_main_library', true)
+        ->assertJsonPath('data.available_in_cic_library', true)
+        ->assertJsonMissingPath('data.research_manuscript_url');
+
+    $facultyProfile = Faculty::create([
+        'faculty_id' => 'FAC-URL-' . uniqid(),
+        'first_name' => 'Link',
+        'last_name' => 'Viewer',
+    ]);
+    $faculty = User::factory()->asFaculty()->create([
+        'faculty_profile_completed' => true,
+        'faculty_id' => $facultyProfile->faculty_id,
+    ]);
+    $staff = User::factory()->asMCIISStaff()->create();
+    $librarian = User::factory()->create();
+    $librarianRole = Role::firstOrCreate(['name' => 'Librarian'], ['description' => 'Librarian']);
+    $librarian->roles()->sync([$librarianRole->id]);
+
+    foreach ([$faculty, $staff, $librarian] as $authorizedUser) {
+        $this->actingAs($authorizedUser)
+            ->getJson("/research/{$research->id}/details")
+            ->assertOk()
+            ->assertJsonPath('data.research_manuscript_url', 'https://repository.example.org/full-manuscript');
+    }
 });
 
 test('staff research details payload exposes the real non-public workflow status', function () {

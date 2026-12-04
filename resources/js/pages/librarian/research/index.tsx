@@ -26,7 +26,8 @@ type ResearchRow = {
     panelists?: Researcher[];
     metadata_values: Metadata[];
     hardbound_location?: string | null;
-    physical_availability?: boolean;
+    available_in_main_library?: boolean;
+    available_in_cic_library?: boolean;
     keywords?: Array<{ id: number; keyword_name: string }>;
     agendas?: Array<{ id: number; name: string }>;
     sdgs?: Array<{ id: number; name: string }>;
@@ -390,7 +391,8 @@ export default function LibrarianResearchIndex({
                     metadata={selectedResearch.metadata_values}
                     creatorNames={selectedResearch.researchers.map(researcherName)}
                     hardboundLocation={selectedResearch.hardbound_location}
-                    physicalAvailability={selectedResearch.physical_availability}
+                    availableInMainLibrary={selectedResearch.available_in_main_library}
+                    availableInCicLibrary={selectedResearch.available_in_cic_library}
                     systemInfo={{
                         completionDate: completionDate(selectedResearch),
                         adviser: selectedResearch.adviser

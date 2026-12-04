@@ -338,7 +338,6 @@ export default function MatrixReportCard({ records, programs, years, advisers, p
                             </div>
                             <p className="text-sm font-medium">Records: {filterRecords().length}</p>
                             <div className="flex gap-2">
-                                <Button onClick={goToColumns}>Next: Select Columns</Button>
                                 {Object.values(filterValues).some((value) => value.length > 0) && (
                                     <Button onClick={resetFilters} variant="outline">
                                         <X className="mr-2 h-4 w-4" />

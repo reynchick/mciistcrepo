@@ -1,7 +1,8 @@
 import ManuscriptPreviewDialog from '@/components/manuscript-preview/manuscript-preview-dialog';
+import ResearchActivityDisclosure from '@/components/research/research-activity-disclosure';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { BookOpen, GraduationCap, Eye } from 'lucide-react';
+import { BookOpen, Eye, GraduationCap } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 interface MetadataValue {
@@ -19,8 +20,10 @@ interface ResearchDetailsPayload {
     completed_month: number | null;
     completed_year: number | null;
     research_abstract: string;
+    research_manuscript_url?: string | null;
     hardbound_location?: string | null;
-    physical_availability?: boolean;
+    available_in_main_library?: boolean;
+    available_in_cic_library?: boolean;
     metadata_values: MetadataValue[];
     has_manuscript: boolean;
     manuscript_unavailable?: boolean;
@@ -50,9 +53,7 @@ const monthName = (month: number | null) => {
 const termKey = (term: string) => (term.split(/[:.]/).pop() ?? term).toLowerCase();
 
 const termLabel = (term: string) => {
-    const words = (term.split(/[:.]/).pop() ?? term)
-        .replace(/_/g, ' ')
-        .replace(/([a-z])([A-Z])/g, '$1 $2');
+    const words = (term.split(/[:.]/).pop() ?? term).replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
 
     return words.charAt(0).toUpperCase() + words.slice(1);
 };
@@ -100,36 +101,21 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div className="flex min-w-0 items-center gap-3 rounded-lg bg-muted/35 px-3 py-2.5">
             <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                <dt className="shrink-0 text-xs font-medium text-muted-foreground">
-                    {label}
-                </dt>
-                <dd className="min-w-0 flex-1 text-sm leading-snug font-medium break-words">
-                    {children}
-                </dd>
+                <dt className="shrink-0 text-xs font-medium text-muted-foreground">{label}</dt>
+                <dd className="min-w-0 flex-1 text-sm leading-snug font-medium break-words">{children}</dd>
             </div>
         </div>
     );
 }
 
-function TagSection({
-    title,
-    items,
-    term,
-}: {
-    title: string;
-    items: string[];
-    term?: string;
-}) {
+function TagSection({ title, items, term }: { title: string; items: string[]; term?: string }) {
     if (items.length === 0) return null;
 
     return (
         <Section title={title}>
             <ul className="flex flex-wrap gap-1.5">
                 {items.map((item, index) => (
-                    <li
-                        key={`${item}-${index}`}
-                        className="rounded-xl bg-muted/40 px-3 py-1 text-xs leading-relaxed"
-                    >
+                    <li key={`${item}-${index}`} className="rounded-xl bg-muted/40 px-3 py-1 text-xs leading-relaxed">
                         <Highlight text={item} term={term} />
                     </li>
                 ))}
@@ -138,30 +124,16 @@ function TagSection({
     );
 }
 
-function FloatingPill({
-    children,
-    icon: Icon,
-    className = '',
-}: {
-    children: ReactNode;
-    icon?: typeof GraduationCap;
-    className?: string;
-}) {
+function FloatingPill({ children, icon: Icon, className = '' }: { children: ReactNode; icon?: typeof GraduationCap; className?: string }) {
     return (
-        <span
-            className={`inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs backdrop-blur ${className}`}
-        >
+        <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs backdrop-blur ${className}`}>
             {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
             <span className="truncate">{children}</span>
         </span>
     );
 }
 
-export default function ResearchCardScreenModal({
-    id,
-    onClose,
-    searchTerm,
-}: Props) {
+export default function ResearchCardScreenModal({ id, onClose, searchTerm }: Props) {
     const [data, setData] = useState<ResearchDetailsPayload | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -190,11 +162,7 @@ export default function ResearchCardScreenModal({
             })
             .catch((cause: unknown) => {
                 if (!cancelled) {
-                    setError(
-                        cause instanceof Error
-                            ? cause.message
-                            : 'Unable to load details',
-                    );
+                    setError(cause instanceof Error ? cause.message : 'Unable to load details');
                 }
             })
             .finally(() => {
@@ -221,9 +189,7 @@ export default function ResearchCardScreenModal({
 
             loggedRef.current[id] = Date.now();
 
-            const token = (
-                document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null
-            )?.content;
+            const token = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content;
 
             fetch('/api/research-access', {
                 method: 'POST',
@@ -253,38 +219,30 @@ export default function ResearchCardScreenModal({
 
     if (!id) return null;
 
-    const metadata = [...(data?.metadata_values ?? [])].sort(
-        (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0),
-    );
+    const metadata = [...(data?.metadata_values ?? [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 
-    const metadataFirst = (key: string) =>
-        metadata.find((item) => termKey(item.term) === key)?.value;
+    const metadataFirst = (key: string) => metadata.find((item) => termKey(item.term) === key)?.value;
 
     const title = metadataFirst('title') || data?.research_title || '';
     const abstract = data?.research_abstract || metadataFirst('abstract') || '';
     const researchers = data?.researchers ?? [];
 
-    const completionDate = data
-        ? [monthName(data.completed_month), data.completed_year]
-              .filter(Boolean)
-              .join(' ')
-        : '';
+    const completionDate = data ? [monthName(data.completed_month), data.completed_year].filter(Boolean).join(' ') : '';
 
-    const program = data?.program
-        ? [data.program.code, data.program.name].filter(Boolean).join(' – ')
-        : '';
+    const program = data?.program ? [data.program.code, data.program.name].filter(Boolean).join(' – ') : '';
 
-    const extraMetadata = metadata.reduce<Record<string, string[]>>(
-        (groups, item) => {
-            if (['title', 'abstract', 'creator'].includes(termKey(item.term))) {
-                return groups;
-            }
-
-            (groups[item.term] ??= []).push(item.value);
+    const extraMetadata = metadata.reduce<Record<string, string[]>>((groups, item) => {
+        if (
+            ['title', 'abstract', 'creator'].includes(termKey(item.term)) ||
+            (termKey(item.term) === 'description' && abstract.trim() !== '' && item.value.trim() === abstract.trim()) ||
+            (termKey(item.term) === 'identifier' && item.scheme?.trim().toLowerCase() === 'local research id')
+        ) {
             return groups;
-        },
-        {},
-    );
+        }
+
+        (groups[item.term] ??= []).push(item.value);
+        return groups;
+    }, {});
 
     return (
         <>
@@ -294,9 +252,7 @@ export default function ResearchCardScreenModal({
                     if (!open) onClose();
                 }}
             >
-              <DialogContent
-    className="flex h-[92vh] max-h-[92vh] w-[calc(100%-2rem)] max-w-6xl flex-col gap-0 overflow-hidden rounded-2xl border-0 !border-transparent bg-background p-0 shadow-2xl ring-0 outline-none sm:max-w-6xl lg:h-[88vh] lg:flex-row lg:overflow-hidden [&>button]:top-5 [&>button]:right-7 [&>button]:z-20 [&>button]:rounded-md [&>button]:p-2 max-lg:[&>button]:text-white lg:[&>button]:hover:bg-muted max-lg:[&>button]:hover:bg-white/10"
->
+                <DialogContent className="flex h-[92vh] max-h-[92vh] w-[calc(100%-2rem)] max-w-6xl flex-col gap-0 overflow-hidden rounded-2xl border-0 !border-transparent bg-background p-0 shadow-2xl ring-0 outline-none sm:max-w-6xl lg:h-[88vh] lg:flex-row lg:overflow-hidden [&>button]:z-20 [&>button]:flex [&>button]:size-9 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full [&>button]:border [&>button]:bg-background [&>button]:text-foreground [&>button]:opacity-100">
                     {/* Left: Research identity panel */}
                     <aside className="relative flex shrink-0 flex-col overflow-hidden bg-gradient-to-br from-[#020817] via-[#08245c] to-[#1553b7] text-white lg:w-[42%]">
                         <div
@@ -310,22 +266,18 @@ export default function ResearchCardScreenModal({
                                     <BookOpen className="size-[18px]" aria-hidden="true" />
                                 </span>
 
-                                <span className="text-sm font-semibold">
-                                    Research Record
-                                </span>
+                                <span className="text-sm font-semibold">Research Record</span>
                             </div>
 
                             <div className="my-auto space-y-5">
                                 {data?.status && (
                                     <div className="flex justify-end">
-                                        <FloatingPill className="capitalize">
-                                            {data.status.replace(/_/g, ' ')}
-                                        </FloatingPill>
+                                        <FloatingPill className="capitalize">{data.status.replace(/_/g, ' ')}</FloatingPill>
                                     </div>
                                 )}
 
                                 <DialogTitle
-                                    className="text-left leading-[1.15] font-medium tracking-tight break-words [overflow-wrap:anywhere]"
+                                    className="text-left leading-[1.15] font-medium tracking-tight [overflow-wrap:anywhere] break-words"
                                     style={{
                                         fontSize:
                                             title.length > 140
@@ -337,23 +289,14 @@ export default function ResearchCardScreenModal({
                                                     : 'clamp(1.15rem, 2.1vw, 1.9rem)',
                                     }}
                                 >
-                                    {title ? (
-                                        <Highlight text={title} term={searchTerm} />
-                                    ) : (
-                                        'Research details'
-                                    )}
+                                    {title ? <Highlight text={title} term={searchTerm} /> : 'Research details'}
                                 </DialogTitle>
 
-                                <DialogDescription className="sr-only">
-                                    Details, authors and manuscript access for this research.
-                                </DialogDescription>
+                                <DialogDescription className="sr-only">Details, authors and manuscript access for this research.</DialogDescription>
 
                                 {researchers.length > 0 && (
                                     <div className="flex items-center gap-3">
-                                        <div
-                                            className="flex shrink-0 -space-x-2"
-                                            aria-hidden="true"
-                                        >
+                                        <div className="flex shrink-0 -space-x-2" aria-hidden="true">
                                             {researchers.slice(0, 5).map((researcher) => (
                                                 <span
                                                     key={researcher.id}
@@ -365,25 +308,16 @@ export default function ResearchCardScreenModal({
                                         </div>
 
                                         <p className="text-xs leading-relaxed text-blue-100">
-                                            {researchers.length}{' '}
-                                            {researchers.length === 1
-                                                ? 'researcher'
-                                                : 'researchers'}
+                                            {researchers.length} {researchers.length === 1 ? 'researcher' : 'researchers'}
                                         </p>
                                     </div>
                                 )}
                             </div>
 
                             <div className="flex flex-wrap justify-between gap-2">
-                                {completionDate && (
-                                    <FloatingPill>{completionDate}</FloatingPill>
-                                )}
+                                {completionDate && <FloatingPill>{completionDate}</FloatingPill>}
 
-                                {data?.program && (
-                                    <FloatingPill icon={GraduationCap}>
-                                        {data.program.code || data.program.name}
-                                    </FloatingPill>
-                                )}
+                                {data?.program && <FloatingPill icon={GraduationCap}>{data.program.code || data.program.name}</FloatingPill>}
                             </div>
                         </div>
                     </aside>
@@ -392,28 +326,18 @@ export default function ResearchCardScreenModal({
                     <div className="flex min-w-0 flex-1 flex-col bg-background lg:min-h-0">
                         <div className="min-h-0 flex-1 overflow-y-auto">
                             {error ? (
-                                <div
-                                    role="alert"
-                                    className="flex min-h-80 flex-col items-center justify-center gap-4 p-8 text-center"
-                                >
+                                <div role="alert" className="flex min-h-80 flex-col items-center justify-center gap-4 p-8 text-center">
                                     <p className="text-sm text-destructive">{error}</p>
                                 </div>
                             ) : loading || !data ? (
-                                <div
-                                    role="status"
-                                    className="flex min-h-80 flex-col items-center justify-center gap-4 p-8"
-                                >
+                                <div role="status" className="flex min-h-80 flex-col items-center justify-center gap-4 p-8">
                                     <div className="size-8 animate-spin rounded-full border-2 border-blue-700 border-t-transparent" />
-                                    <p className="text-sm text-muted-foreground">
-                                        Loading details…
-                                    </p>
+                                    <p className="text-sm text-muted-foreground">Loading details…</p>
                                 </div>
                             ) : (
                                 <div className="space-y-7 p-5 sm:p-7 lg:px-9 lg:py-8">
-                                    <header className="space-y-1.5 pr-12">
-                                        <h2 className="text-xl font-semibold tracking-tight">
-                                            Research Details
-                                        </h2>
+                                    <header className="space-y-1.5 pr-8">
+                                        <h2 className="text-xl font-semibold tracking-tight">Research Details</h2>
 
                                         <p className="text-sm leading-relaxed text-muted-foreground">
                                             Explore the abstract, people and classifications behind this study.
@@ -422,11 +346,7 @@ export default function ResearchCardScreenModal({
 
                                     <Section title="Abstract">
                                         <p className="text-sm leading-6 break-words whitespace-pre-line text-muted-foreground">
-                                            {abstract ? (
-                                                <Highlight text={abstract} term={searchTerm} />
-                                            ) : (
-                                                'No abstract available.'
-                                            )}
+                                            {abstract ? <Highlight text={abstract} term={searchTerm} /> : 'No abstract available.'}
                                         </p>
                                     </Section>
 
@@ -434,15 +354,9 @@ export default function ResearchCardScreenModal({
                                         {researchers.length > 0 ? (
                                             <ul className="space-y-2">
                                                 {researchers.map((researcher) => (
-                                                    <li
-                                                        key={researcher.id}
-                                                        className="flex flex-wrap items-center gap-2 text-sm"
-                                                    >
+                                                    <li key={researcher.id} className="flex flex-wrap items-center gap-2 text-sm">
                                                         <span>
-                                                            <Highlight
-                                                                text={researcher.name}
-                                                                term={searchTerm}
-                                                            />
+                                                            <Highlight text={researcher.name} term={searchTerm} />
                                                         </span>
 
                                                         {researcher.is_lead_author && (
@@ -454,114 +368,83 @@ export default function ResearchCardScreenModal({
                                                 ))}
                                             </ul>
                                         ) : (
-                                            <p className="text-sm text-muted-foreground">
-                                                No researchers listed.
-                                            </p>
+                                            <p className="text-sm text-muted-foreground">No researchers listed.</p>
                                         )}
                                     </Section>
 
                                     <dl className="grid grid-cols-1 gap-2.5">
-                                        <Fact label="Program">
-                                            {program || '—'}
-                                        </Fact>
+                                        <Fact label="Program">{program || '—'}</Fact>
 
                                         <Fact label="Adviser">
-                                            {data.adviser?.name ? (
-                                                <Highlight
-                                                    text={data.adviser.name}
-                                                    term={searchTerm}
-                                                />
-                                            ) : (
-                                                '—'
-                                            )}
+                                            {data.adviser?.name ? <Highlight text={data.adviser.name} term={searchTerm} /> : '—'}
                                         </Fact>
 
-                                        <Fact label="Completed">
-                                            {completionDate || '—'}
-                                        </Fact>
+                                        <Fact label="Completed">{completionDate || '—'}</Fact>
 
-                                        <Fact label="Library copy">
-                                            {data.physical_availability === undefined
-                                                ? '—'
-                                                : data.physical_availability
-                                                  ? 'Available'
-                                                  : 'Not available'}
+                                        <Fact label="Library availability">
+                                            <span className="block">
+                                                {data.available_in_main_library ? 'Available in Main Library' : 'Not available in Main Library'}
+                                            </span>
+                                            <span className="block">
+                                                {data.available_in_cic_library ? 'Available in CIC Library' : 'Not available in CIC Library'}
+                                            </span>
 
                                             {data.hardbound_location && (
-                                                <span className="block font-normal text-muted-foreground">
-                                                    {data.hardbound_location}
-                                                </span>
+                                                <span className="block font-normal text-muted-foreground">{data.hardbound_location}</span>
                                             )}
                                         </Fact>
                                     </dl>
 
-                                    {data.panelists_unavailable ? (
-                                        <Section title="Panelists">
-                                            <p className="text-sm text-muted-foreground">
-                                                Panelist information is unavailable.
-                                            </p>
+                                    {data.research_manuscript_url && (
+                                        <Section title="Full manuscript">
+                                            <a
+                                                href={data.research_manuscript_url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="text-sm text-primary underline underline-offset-4"
+                                            >
+                                                View full manuscript
+                                            </a>
                                         </Section>
-                                    ) : (
-                                        <TagSection
-                                            title="Panelists"
-                                            items={data.panelists.map((i) => i.name)}
-                                            term={searchTerm}
-                                        />
                                     )}
 
-                                    <TagSection
-                                        title="Keywords"
-                                        items={data.keywords.map((i) => i.keyword_name)}
-                                        term={searchTerm}
-                                    />
+                                    {data.panelists_unavailable ? (
+                                        <Section title="Panelists">
+                                            <p className="text-sm text-muted-foreground">Panelist information is unavailable.</p>
+                                        </Section>
+                                    ) : (
+                                        <TagSection title="Panelists" items={data.panelists.map((i) => i.name)} term={searchTerm} />
+                                    )}
 
-                                    <TagSection
-                                        title="Research Agendas"
-                                        items={data.agendas.map((i) => i.name)}
-                                        term={searchTerm}
-                                    />
+                                    <TagSection title="Keywords" items={data.keywords.map((i) => i.keyword_name)} term={searchTerm} />
 
-                                    <TagSection
-                                        title="Sustainable Development Goals"
-                                        items={data.sdgs.map((i) => i.name)}
-                                        term={searchTerm}
-                                    />
+                                    <TagSection title="Research Agendas" items={data.agendas.map((i) => i.name)} term={searchTerm} />
 
-                                    <TagSection
-                                        title="SRIGs"
-                                        items={data.srigs.map((i) => i.name)}
-                                        term={searchTerm}
-                                    />
+                                    <TagSection title="Sustainable Development Goals" items={data.sdgs.map((i) => i.name)} term={searchTerm} />
+
+                                    <TagSection title="SRIGs" items={data.srigs.map((i) => i.name)} term={searchTerm} />
 
                                     {Object.keys(extraMetadata).length > 0 && (
                                         <Section title="Additional Information">
                                             <dl className="space-y-3">
-                                                {Object.entries(extraMetadata).map(
-                                                    ([term, values]) => (
-                                                        <div
-                                                            key={term}
-                                                            className="grid gap-1 sm:grid-cols-[9rem_1fr] sm:gap-4"
-                                                        >
-                                                            <dt className="text-sm text-muted-foreground">
-                                                                {termLabel(term)}
-                                                            </dt>
+                                                {Object.entries(extraMetadata).map(([term, values]) => (
+                                                    <div key={term} className="grid gap-1 sm:grid-cols-[9rem_1fr] sm:gap-4">
+                                                        <dt className="text-sm text-muted-foreground">{termLabel(term)}</dt>
 
-                                                            <dd className="space-y-1 text-sm leading-relaxed break-words">
-                                                                {values.map((value, index) => (
-                                                                    <p key={index}>
-                                                                        <Highlight
-                                                                            text={value}
-                                                                            term={searchTerm}
-                                                                        />
-                                                                    </p>
-                                                                ))}
-                                                            </dd>
-                                                        </div>
-                                                    ),
-                                                )}
+                                                        <dd className="space-y-1 text-sm leading-relaxed break-words">
+                                                            {values.map((value, index) => (
+                                                                <p key={index}>
+                                                                    <Highlight text={value} term={searchTerm} />
+                                                                </p>
+                                                            ))}
+                                                        </dd>
+                                                    </div>
+                                                ))}
                                             </dl>
                                         </Section>
                                     )}
+
+                                    {data.status === 'posted' && data.can_view_activity && <ResearchActivityDisclosure researchId={data.id} />}
                                 </div>
                             )}
                         </div>
@@ -575,9 +458,7 @@ export default function ResearchCardScreenModal({
                                     </span>
 
                                     <div>
-                                        <h3 className="text-sm font-semibold">
-                                            Manuscript Preview
-                                        </h3>
+                                        <h3 className="text-sm font-semibold">Manuscript Preview</h3>
 
                                         <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                                             {!data.has_manuscript
@@ -618,14 +499,7 @@ export default function ResearchCardScreenModal({
                 </DialogContent>
             </Dialog>
 
-            {data && (
-                <ManuscriptPreviewDialog
-                    researchId={data.id}
-                    open={previewOpen}
-                    onOpenChange={setPreviewOpen}
-                    title={data.research_title}
-                />
-            )}
+            {data && <ManuscriptPreviewDialog researchId={data.id} open={previewOpen} onOpenChange={setPreviewOpen} title={data.research_title} />}
         </>
     );
 }

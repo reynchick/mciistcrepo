@@ -14,7 +14,7 @@ import type { Faculty as FacultyType } from '@/types';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { Loader2, Pencil, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 interface Program {
     id: number;
@@ -77,6 +77,7 @@ export default function ResearchUploadModal({
     onClose,
     onCreated,
 }: Props) {
+    const dialogContentRef = useRef<HTMLDivElement>(null);
     const [submitting, setSubmitting] = useState(false);
     const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
     const [clientError, setClientError] = useState<string | null>(null);
@@ -87,6 +88,7 @@ export default function ResearchUploadModal({
     const [month, setMonth] = useState<string>('');
     const [year, setYear] = useState<string>(String(new Date().getFullYear()));
     const [abstract, setAbstract] = useState('');
+    const [manuscriptUrl, setManuscriptUrl] = useState('');
     const [researchers, setResearchers] = useState<DraftResearcher[]>([]);
     const [keywordNames, setKeywordNames] = useState<string[]>([]);
     const [panelistIds, setPanelistIds] = useState<number[]>([]);
@@ -95,7 +97,8 @@ export default function ResearchUploadModal({
     const [srigIds, setSrigIds] = useState<number[]>([]);
     const [metadata, setMetadata] = useState<MetadataValue[]>([]);
     const [hardboundLocation, setHardboundLocation] = useState('');
-    const [physicalAvailability, setPhysicalAvailability] = useState(false);
+    const [availableInMainLibrary, setAvailableInMainLibrary] = useState(false);
+    const [availableInCicLibrary, setAvailableInCicLibrary] = useState(false);
     const [manuscriptFile, setManuscriptFile] = useState<File | null>(null);
     const [panelistsUnavailable, setPanelistsUnavailable] = useState(false);
     const [manuscriptUnavailable, setManuscriptUnavailable] = useState(false);
@@ -112,6 +115,7 @@ export default function ResearchUploadModal({
         setMonth('');
         setYear(String(new Date().getFullYear()));
         setAbstract('');
+        setManuscriptUrl('');
         setResearchers([]);
         setKeywordNames([]);
         setPanelistIds([]);
@@ -120,7 +124,8 @@ export default function ResearchUploadModal({
         setSrigIds([]);
         setMetadata([]);
         setHardboundLocation('');
-        setPhysicalAvailability(false);
+        setAvailableInMainLibrary(false);
+        setAvailableInCicLibrary(false);
         setManuscriptFile(null);
         setPanelistsUnavailable(false);
         setManuscriptUnavailable(false);
@@ -259,7 +264,10 @@ export default function ResearchUploadModal({
         e.preventDefault();
         const error = validate(action);
         setClientError(error);
-        if (error) return;
+        if (error) {
+            if (dialogContentRef.current) dialogContentRef.current.scrollTop = 0;
+            return;
+        }
 
         const payload: Record<string, FormDataConvertible> = {
             research_title: title.trim(),
@@ -268,6 +276,7 @@ export default function ResearchUploadModal({
             completed_month: month ? Number(month) : null,
             completed_year: year ? Number(year) : null,
             research_abstract: abstract.trim(),
+            research_manuscript_url: manuscriptUrl.trim() || null,
             researchers: researchers.map((researcher) => ({
                 first_name: researcher.first_name,
                 middle_name: researcher.middle_name ?? '',
@@ -286,7 +295,8 @@ export default function ResearchUploadModal({
                           scheme: item.scheme || null,
                       })),
                       hardbound_location: hardboundLocation,
-                      physical_availability: physicalAvailability,
+                      available_in_main_library: availableInMainLibrary,
+                      available_in_cic_library: availableInCicLibrary,
                   }
                 : {}),
             research_manuscript: manuscriptFile,
@@ -307,6 +317,7 @@ export default function ResearchUploadModal({
             },
             onError: (errors) => {
                 setServerErrors(errors as Record<string, string>);
+                if (dialogContentRef.current) dialogContentRef.current.scrollTop = 0;
             },
             onFinish: () => setSubmitting(false),
         });
@@ -328,7 +339,7 @@ export default function ResearchUploadModal({
                 if (!v) handleClose();
             }}
         >
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[900px]">
+            <DialogContent ref={dialogContentRef} className="max-h-[90vh] overflow-y-auto sm:max-w-[900px]">
                 <DialogHeader>
                     <DialogTitle>{librarianMode ? 'Create Research Entry' : 'Upload Research'}</DialogTitle>
                     <DialogDescription>
@@ -423,6 +434,21 @@ export default function ResearchUploadModal({
                                 aria-invalid={!!serverErrors.research_abstract}
                             />
                             {serverErrors.research_abstract && <p className="text-xs text-red-600">{serverErrors.research_abstract}</p>}
+                        </div>
+
+                        <div className="space-y-2 md:col-span-2">
+                            <Label htmlFor="research_manuscript_url">Full Manuscript URL</Label>
+                            <Input
+                                id="research_manuscript_url"
+                                type="url"
+                                value={manuscriptUrl}
+                                onChange={(e) => setManuscriptUrl(e.currentTarget.value)}
+                                placeholder="https://"
+                                aria-invalid={!!serverErrors.research_manuscript_url}
+                            />
+                            {serverErrors.research_manuscript_url && (
+                                <p className="text-xs text-red-600">{serverErrors.research_manuscript_url}</p>
+                            )}
                         </div>
                     </div>
 
@@ -666,10 +692,18 @@ export default function ResearchUploadModal({
                                 <label className="flex items-center gap-2 text-sm">
                                     <input
                                         type="checkbox"
-                                        checked={physicalAvailability}
-                                        onChange={(event) => setPhysicalAvailability(event.currentTarget.checked)}
+                                        checked={availableInMainLibrary}
+                                        onChange={(event) => setAvailableInMainLibrary(event.currentTarget.checked)}
                                     />
-                                    Available in the library
+                                    Available in Main Library
+                                </label>
+                                <label className="flex items-center gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        checked={availableInCicLibrary}
+                                        onChange={(event) => setAvailableInCicLibrary(event.currentTarget.checked)}
+                                    />
+                                    Available in CIC Library
                                 </label>
                             </div>
                         </section>
@@ -698,9 +732,11 @@ export default function ResearchUploadModal({
                             {submitting ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
                             Save Draft
                         </Button>
-                        <Button type="button" disabled={submitting || !canPostToRepository} onClick={(event) => handleSubmit(event, 'post')}>
-                            Post to Repository
-                        </Button>
+                        {librarianMode && (
+                            <Button type="button" disabled={submitting || !canPostToRepository} onClick={(event) => handleSubmit(event, 'post')}>
+                                Post to Repository
+                            </Button>
+                        )}
                     </DialogFooter>
                 </form>
             </DialogContent>

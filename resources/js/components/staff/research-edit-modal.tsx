@@ -1,6 +1,6 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Loader2, Pencil, X } from 'lucide-react';
 
+import { refreshCsrfToken } from '@/lib/csrf';
 import ConfirmationModal from '@/components/modals/confirmation-modal';
 import KeywordInput from '@/components/research/keyword-input';
 import PanelistSelect from '@/components/research/panelist-select';
@@ -47,9 +48,11 @@ interface EditData {
     completed_month: number | null;
     completed_year: number | null;
     research_abstract: string;
+    research_manuscript_url?: string | null;
     research_manuscript: string | null;
     hardbound_location?: string | null;
-    physical_availability?: boolean;
+    available_in_main_library?: boolean;
+    available_in_cic_library?: boolean;
     metadata_values?: MetadataValue[];
     researchers: EditResearcher[];
     keyword_names: string[];
@@ -129,6 +132,7 @@ export default function ResearchEditModal({
     sdgs = [],
     srigs = [],
 }: Props) {
+    const dialogContentRef = useRef<HTMLDivElement>(null);
     const [loading, setLoading] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
@@ -136,7 +140,7 @@ export default function ResearchEditModal({
     const [clientError, setClientError] = useState<string | null>(null);
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [status, setStatus] = useState<string>('draft');
-    const [staffConfirmation, setStaffConfirmation] = useState<'save' | 'post' | null>(null);
+    const [staffConfirmation, setStaffConfirmation] = useState<'save' | null>(null);
 
     const [title, setTitle] = useState('');
     const [programId, setProgramId] = useState<string>('');
@@ -144,6 +148,7 @@ export default function ResearchEditModal({
     const [month, setMonth] = useState<string>('');
     const [year, setYear] = useState<string>('');
     const [abstract, setAbstract] = useState('');
+    const [manuscriptUrl, setManuscriptUrl] = useState('');
     const [researchers, setResearchers] = useState<EditResearcher[]>([]);
     const [keywordNames, setKeywordNames] = useState<string[]>([]);
     const [panelistIds, setPanelistIds] = useState<number[]>([]);
@@ -152,7 +157,8 @@ export default function ResearchEditModal({
     const [srigIds, setSrigIds] = useState<number[]>([]);
     const [metadata, setMetadata] = useState<MetadataValue[]>([]);
     const [hardboundLocation, setHardboundLocation] = useState('');
-    const [physicalAvailability, setPhysicalAvailability] = useState(false);
+    const [availableInMainLibrary, setAvailableInMainLibrary] = useState(false);
+    const [availableInCicLibrary, setAvailableInCicLibrary] = useState(false);
     const [existingManuscriptUrl, setExistingManuscriptUrl] = useState<string | null>(null);
     const [manuscriptFile, setManuscriptFile] = useState<File | null>(null);
     const [manuscriptRemoved, setManuscriptRemoved] = useState(false);
@@ -290,6 +296,7 @@ export default function ResearchEditModal({
                 setMonth(data.completed_month ? String(data.completed_month) : '');
                 setYear(data.completed_year ? String(data.completed_year) : '');
                 setAbstract(data.research_abstract ?? '');
+                setManuscriptUrl(data.research_manuscript_url ?? '');
                 // Older posted entries can have nullable researcher values.
                 // The posting-readiness calculation runs during render, so
                 // normalize them before any field calls .trim().
@@ -322,7 +329,8 @@ export default function ResearchEditModal({
                         : [],
                 );
                 setHardboundLocation(data.hardbound_location ?? '');
-                setPhysicalAvailability(Boolean(data.physical_availability));
+                setAvailableInMainLibrary(Boolean(data.available_in_main_library));
+                setAvailableInCicLibrary(Boolean(data.available_in_cic_library));
                 setExistingManuscriptUrl(data.research_manuscript ? `/research/${data.id}/manuscript` : null);
                 setManuscriptFile(null);
                 setManuscriptRemoved(false);
@@ -505,7 +513,22 @@ export default function ResearchEditModal({
 
         const error = validate(action);
         setClientError(error);
-        if (error || !researchId) return;
+        if (error) {
+            if (dialogContentRef.current) dialogContentRef.current.scrollTop = 0;
+            return;
+        }
+        if (!researchId) return;
+
+        setSubmitting(true);
+        setServerErrors({});
+        setSubmitError(null);
+        const csrfToken = await refreshCsrfToken();
+        if (!csrfToken) {
+            setSubmitting(false);
+            setSubmitError('Your session could not be refreshed. Refresh the page and try again.');
+            if (dialogContentRef.current) dialogContentRef.current.scrollTop = 0;
+            return;
+        }
 
         const payload: Record<string, FormDataConvertible> = {
             research_title: title.trim(),
@@ -514,6 +537,7 @@ export default function ResearchEditModal({
             completed_month: month ? Number(month) : null,
             completed_year: year ? Number(year) : null,
             research_abstract: abstract.trim(),
+            ...(staffMode || librarianMode ? { research_manuscript_url: manuscriptUrl.trim() || null } : {}),
             keywords: keywordNames,
             panelists: panelistIds,
             agendas: agendaIds,
@@ -534,7 +558,8 @@ export default function ResearchEditModal({
                           sort_order: metadata.filter((row) => row.term === item.term).indexOf(item),
                       })),
                       hardbound_location: hardboundLocation,
-                      physical_availability: physicalAvailability,
+                      available_in_main_library: availableInMainLibrary,
+                      available_in_cic_library: availableInCicLibrary,
                   }
                 : {}),
         };
@@ -554,13 +579,7 @@ export default function ResearchEditModal({
         if (manuscriptFile) payload.research_manuscript = manuscriptFile;
         if (manuscriptRemoved) payload.clear_research_manuscript = true;
         payload._method = 'put';
-
-        const csrfToken = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content;
-        if (csrfToken) payload._token = csrfToken;
-
-        setSubmitting(true);
-        setServerErrors({});
-        setSubmitError(null);
+        payload._token = csrfToken;
         let settled = false;
 
         router.post(`/research/${researchId}`, payload, {
@@ -579,6 +598,7 @@ export default function ResearchEditModal({
                 } else {
                     setServerErrors(errs);
                 }
+                if (dialogContentRef.current) dialogContentRef.current.scrollTop = 0;
             },
             onFinish: () => {
                 setSubmitting(false);
@@ -586,6 +606,7 @@ export default function ResearchEditModal({
                     setSubmitError(
                         'Saving failed — this was not a form validation problem. Your session may have expired or the server hit an error. Refresh the page and try again.',
                     );
+                    if (dialogContentRef.current) dialogContentRef.current.scrollTop = 0;
                 }
             },
         });
@@ -599,7 +620,7 @@ export default function ResearchEditModal({
                     if (!v) handleClose();
                 }}
             >
-                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[900px]">
+                <DialogContent ref={dialogContentRef} className="max-h-[90vh] overflow-y-auto sm:max-w-[900px]">
                     <DialogHeader>
                         <DialogTitle>
                             {librarianMode && status === 'draft' ? 'Edit Research Entry' : 'Edit Research'}
@@ -737,6 +758,23 @@ export default function ResearchEditModal({
                                     />
                                     {serverErrors.research_abstract && <p className="text-xs text-red-600">{serverErrors.research_abstract}</p>}
                                 </div>
+
+                                {(staffMode || librarianMode) && (
+                                    <div className="space-y-2 md:col-span-2">
+                                        <Label htmlFor="research_manuscript_url">Full Manuscript URL</Label>
+                                        <Input
+                                            id="research_manuscript_url"
+                                            type="url"
+                                            value={manuscriptUrl}
+                                            onChange={(e) => setManuscriptUrl(e.currentTarget.value)}
+                                            placeholder="https://"
+                                            aria-invalid={!!serverErrors.research_manuscript_url}
+                                        />
+                                        {serverErrors.research_manuscript_url && (
+                                            <p className="text-xs text-red-600">{serverErrors.research_manuscript_url}</p>
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
                             <div className="space-y-3">
@@ -1030,10 +1068,18 @@ export default function ResearchEditModal({
                                         <label className="flex items-center gap-2 text-sm">
                                             <input
                                                 type="checkbox"
-                                                checked={physicalAvailability}
-                                                onChange={(event) => setPhysicalAvailability(event.currentTarget.checked)}
+                                                checked={availableInMainLibrary}
+                                                onChange={(event) => setAvailableInMainLibrary(event.currentTarget.checked)}
                                             />
-                                            Available in the library
+                                            Available in Main Library
+                                        </label>
+                                        <label className="flex items-center gap-2 text-sm">
+                                            <input
+                                                type="checkbox"
+                                                checked={availableInCicLibrary}
+                                                onChange={(event) => setAvailableInCicLibrary(event.currentTarget.checked)}
+                                            />
+                                            Available in CIC Library
                                         </label>
                                     </div>
                                 </section>
@@ -1072,28 +1118,17 @@ export default function ResearchEditModal({
                                     </>
                                 )}
                                 {staffMode && (
-                                    <>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            disabled={submitting}
-                                            onClick={() =>
-                                                status === 'posted' ? setStaffConfirmation('save') : void handleSubmit(undefined, 'staff_save')
-                                            }
-                                        >
-                                            {submitting ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-                                            Save
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            disabled={submitting || !canPostToRepository}
-                                            onClick={() =>
-                                                status === 'posted' ? setStaffConfirmation('post') : void handleSubmit(undefined, 'post')
-                                            }
-                                        >
-                                            Post to Repository
-                                        </Button>
-                                    </>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={submitting}
+                                        onClick={() =>
+                                            status === 'posted' ? setStaffConfirmation('save') : void handleSubmit(undefined, 'staff_save')
+                                        }
+                                    >
+                                        {submitting ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                                        Save
+                                    </Button>
                                 )}
                             </DialogFooter>
                         </form>
@@ -1105,14 +1140,10 @@ export default function ResearchEditModal({
                 onOpenChange={(open) => {
                     if (!open) setStaffConfirmation(null);
                 }}
-                title={staffConfirmation === 'save' ? 'Save and unpost research?' : 'Keep research posted?'}
-                description={
-                    staffConfirmation === 'save'
-                        ? "Saving will change this research's status to Draft. It will no longer appear on the Browse Research page. Do you want to continue?"
-                        : 'This will save your changes and keep this research posted in the repository. Do you want to continue?'
-                }
+                title="Save and unpost research?"
+                description="Saving will change this research's status to Draft. It will no longer appear on the Browse Research page. Do you want to continue?"
                 confirmText="Confirm"
-                onConfirm={() => void handleSubmit(undefined, staffConfirmation === 'save' ? 'staff_save' : 'post')}
+                onConfirm={() => void handleSubmit(undefined, 'staff_save')}
             />
         </>
     );
