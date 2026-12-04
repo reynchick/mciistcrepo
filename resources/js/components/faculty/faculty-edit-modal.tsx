@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { router, useForm, usePage } from '@inertiajs/react'
-import { Camera, Save, User } from 'lucide-react'
+import { Camera, Save } from 'lucide-react'
 import { type Faculty, type SharedData } from '@/types'
 import { usePermissions } from '@/hooks/use-permissions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { FacultyPhotoPlaceholder } from './faculty-photo'
 import FacultyTagInput from './faculty-tag-input'
 
 type EditableFaculty = Faculty & { profile_picture?: string | null }
@@ -130,8 +131,10 @@ export default function FacultyEditModal({ faculty, open, onOpenChange, onSucces
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[min(90dvh,760px)] max-h-[calc(100dvh-2rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="border-b bg-muted/30 px-6 py-5 pr-12">
-          <DialogTitle className="flex items-center gap-2"><User className="size-5 text-primary" />Edit faculty member</DialogTitle>
-          <DialogDescription>Update {fullName}&apos;s profile.</DialogDescription>
+          <DialogTitle>Edit faculty member</DialogTitle>
+          <DialogDescription>
+            {isSelfEdit ? 'Update your profile.' : `Update ${fullName}'s profile.`}
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
@@ -139,13 +142,13 @@ export default function FacultyEditModal({ faculty, open, onOpenChange, onSucces
             <div className="relative">
               <input ref={fileInputRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={handlePhotoChange} />
 
-              <div className="h-40 w-40 rounded-full overflow-hidden bg-muted flex items-center justify-center">
+              <div className="flex h-40 w-40 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
                 {photoPreview ? (
                   <img src={photoPreview} alt="New profile preview" className="h-full w-full object-cover" />
                 ) : faculty.profile_picture ? (
                   <img src={`/storage/${faculty.profile_picture}`} alt={`${fullName} profile`} className="h-full w-full object-cover" />
                 ) : (
-                  <User className="h-16 w-16 text-muted-foreground" aria-hidden="true" />
+                  <FacultyPhotoPlaceholder size="lg" />
                 )}
               </div>
 
@@ -186,7 +189,7 @@ export default function FacultyEditModal({ faculty, open, onOpenChange, onSucces
             </div>
             <div className="sm:col-span-2">
               <Label htmlFor="faculty-edit-interests">Research interests</Label>
-              <FacultyTagInput id="faculty-edit-interests" value={interests} onChange={setInterests} placeholder="Type and press Enter" disabled={isSelfEdit} />
+              <FacultyTagInput id="faculty-edit-interests" value={interests} onChange={setInterests} placeholder="Type and press Enter" />
               {errors.research_interest && <p className="mt-1 text-xs text-destructive">{errors.research_interest}</p>}
             </div>
           </div>

@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 type RoleOption = {
     id: number;
@@ -30,37 +30,49 @@ export default function SwitchRoleCard({ roles = [], activeRole }: SwitchRoleCar
     }
 
     return (
-        <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                    <h3 className="text-lg font-semibold">Switch Role</h3>
-                    <p className="text-sm text-muted-foreground">
-                        Choose the role you want to use for this session.
-                    </p>
+        <Card className="border border-border bg-card shadow-none dark:bg-neutral-700">
+            <CardHeader className="flex-row items-start justify-between gap-4 space-y-0 pb-3">
+                <div className="space-y-1">
+                    <CardTitle className="text-base">Switch Role</CardTitle>
+                    <CardDescription>Choose the role you want to use for this session.</CardDescription>
                 </div>
-                <Badge variant="outline">Active: {activeRole ?? 'Unknown'}</Badge>
-            </div>
+             <span
+                role="status"
+                aria-label={`Current role: ${activeRole ?? 'Unknown'}`}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-muted px-2.5 py-0.5 text-xs font-normal leading-5 text-foreground"
+            >
+                <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                {activeRole ?? 'Unknown'}
+            </span>
+            </CardHeader>
 
-            <div className="mt-4 flex flex-wrap gap-3">
-                {availableRoles.map((role) => {
-                    const normalizedName = role.name.trim();
-                    const isActive = normalizedName.toLowerCase() === (activeRole ?? '').toLowerCase();
-                    const label = ROLE_LABELS[normalizedName] ?? `Login as ${normalizedName}`;
+            <CardContent>
+                <div className="flex flex-wrap gap-3">
+                    {availableRoles.map((role) => {
+                        const normalizedName = role.name.trim();
+                        const isActive = normalizedName.toLowerCase() === (activeRole ?? '').toLowerCase();
+                        const label = ROLE_LABELS[normalizedName] ?? `Login as ${normalizedName}`;
 
-                    return (
-                        <Button
-                            key={role.id}
-                            type="button"
-                            variant={isActive ? 'default' : 'outline'}
-                            size="sm"
-                            onClick={() => router.post('/settings/profile/switch-role', { role: normalizedName }, { preserveScroll: true })}
-                            disabled={isActive}
-                        >
-                            {label}
-                        </Button>
-                    );
-                })}
-            </div>
-        </div>
+                        return (
+                           <Button
+                                key={role.id}
+                                type="button"
+                                variant={isActive ? 'default' : 'outline'}
+                                size="sm"
+                                className={
+                                    isActive
+                                        ? 'border-[#003566] bg-[#003566] text-white hover:bg-[#002a52] disabled:opacity-100 dark:border-[#00509d] dark:bg-[#00509d] dark:text-white dark:hover:bg-[#00447f]'
+                                        : undefined
+                                }
+                                onClick={() => router.post('/settings/profile/switch-role', { role: normalizedName }, { preserveScroll: true })}
+                                disabled={isActive}
+                            >
+                                {label}
+                            </Button>
+                        );
+                    })}
+                </div>
+            </CardContent>
+        </Card>
     );
 }

@@ -47,8 +47,6 @@ interface Props {
         sort_order?: string
         per_page?: number | string
     }
-    // Still sent by the server; the "Edit My Profile" button in the top header reads it.
-    ownFaculty?: { id: number; faculty_id: string } | null
 }
 
 export default function FacultyIndex({ faculties, filters }: Props) {

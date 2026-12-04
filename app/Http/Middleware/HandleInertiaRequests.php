@@ -55,11 +55,16 @@ class HandleInertiaRequests extends Middleware
             && \App\Models\Researcher::where('user_id', $request->user()->id)
                 ->where('is_lead_author', true)
                 ->exists();
+        $ownFaculty = $request->user()?->faculty;
 
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'quote' => ['message' => trim($message), 'author' => trim($author)],
+            'ownFaculty' => $ownFaculty ? [
+                'id' => $ownFaculty->id,
+                'faculty_id' => $ownFaculty->faculty_id,
+            ] : null,
             'auth' => [
                 'user' => $request->user() ? BrowserData::user($request->user()->load('roles')) : null,
                 'active_role' => $activeRole,

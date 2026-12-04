@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import Heading from '@/components/heading'
 import HeadingSmall from '@/components/heading-small'
+import DeleteModal from '@/components/modals/delete-modal'
 import SearchBar from '@/components/shared/search-bar'
 import AppLayout from '@/layouts/app/app-layout'
 import { Button } from '@/components/ui/button'
@@ -139,6 +140,7 @@ export default function ResearchAlignmentsIndexPage({ sdgs, srigs, agendas, cust
 function AlignmentSection({ kind, entries }: { kind: Kind; entries: Alignment[] }) {
     const [createOpen, setCreateOpen] = useState(false)
     const [editing, setEditing] = useState<Alignment | null>(null)
+    const [deleting, setDeleting] = useState<Alignment | null>(null)
     const [search, setSearch] = useState('')
     const [sort, setSort] = useState<SortOrder>('code-asc')
     const label = labels[kind]
@@ -213,7 +215,7 @@ function AlignmentSection({ kind, entries }: { kind: Kind; entries: Alignment[] 
                                                     variant="ghost"
                                                     size="icon"
                                                     className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                                                    onClick={() => destroy(kind, entry)}
+                                                    onClick={() => setDeleting(entry)}
                                                     title={`Delete ${entry.name}`}
                                                     aria-label={`Delete ${entry.name}`}
                                                 >
@@ -235,6 +237,25 @@ function AlignmentSection({ kind, entries }: { kind: Kind; entries: Alignment[] 
 
             <AlignmentDialog kind={kind} open={createOpen} onOpenChange={setCreateOpen} />
             <AlignmentDialog key={editing?.id ?? 'none'} kind={kind} entry={editing} open={editing !== null} onOpenChange={(open) => { if (!open) setEditing(null) }} />
+            <DeleteModal
+                open={deleting !== null}
+                onOpenChange={(open) => { if (!open) setDeleting(null) }}
+                title={`Delete ${label}`}
+                itemName={deleting?.name}
+                description={deleting && deleting.researches_count > 0
+                    ? `${deleting.researches_count} research record(s) use this ${label}. Deletion will be blocked. Continue to see the details?`
+                    : undefined}
+                onDelete={() => {
+                    if (!deleting) return
+                    return new Promise<void>((resolve) => {
+                        router.delete(`/admin/research-alignments/${kind}/${deleting.id}`, {
+                            preserveScroll: true,
+                            preserveState: true,
+                            onFinish: () => resolve(),
+                        })
+                    })
+                }}
+            />
         </div>
     )
 }
@@ -275,12 +296,6 @@ function AlignmentDialog({ kind, entry, open, onOpenChange }: { kind: Kind; entr
             </DialogContent>
         </Dialog>
     )
-}
-
-function destroy(kind: Kind, entry: Alignment) {
-    const label = labels[kind]
-    const warning = entry.researches_count > 0 ? `${entry.researches_count} research record(s) use this ${label}. Deletion will be blocked. Continue to see the details?` : `Delete “${entry.name}”? This cannot be undone.`
-    if (window.confirm(warning)) router.delete(`/admin/research-alignments/${kind}/${entry.id}`, { preserveScroll: true, preserveState: true })
 }
 
 function filterAndSort(entries: Alignment[], search: string, sort: SortOrder): Alignment[] {

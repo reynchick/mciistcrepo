@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/app/app-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,7 @@ import { ArrowLeft, Save, User, Camera } from 'lucide-react';
 import { Link } from '@inertiajs/react';
 import { usePermissions } from '@/hooks/use-permissions';
 import FacultyPhoto from '@/components/faculty/faculty-photo'; // adjust path to your file
+import FacultyEditModal from '@/components/faculty/faculty-edit-modal';
 
 interface Faculty {
     id: number;
@@ -103,6 +104,22 @@ export default function FacultyEdit({ faculty }: Props) {
         return name;
     };
 
+    if (isFacultySelfEdit) {
+        return (
+            <AppLayout>
+                <Head title={`Edit ${getFullName()} - Faculty`} />
+                <FacultyEditModal
+                    faculty={faculty}
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) router.visit(`/faculty/${faculty.id}`);
+                    }}
+                    onSuccessHref={`/faculty/${faculty.id}`}
+                />
+            </AppLayout>
+        );
+    }
+
     return (
         <AppLayout title={`Edit ${getFullName()} - Faculty`}>
             <Head title={`Edit ${getFullName()} - Faculty`} />
@@ -118,9 +135,9 @@ export default function FacultyEdit({ faculty }: Props) {
                             </Link>
                         </Button>
                         <div>
-                            <h1 className="text-3xl font-bold tracking-tight">Edit Faculty Member</h1>
+                            <h1 className="text-3xl font-bold tracking-tight">Edit faculty member</h1>
                             <p className="text-muted-foreground">
-                                Update information for {getFullName()}
+                                Update {getFullName()}&apos;s profile.
                             </p>
                         </div>
                     </div>

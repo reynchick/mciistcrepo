@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronDown, ChevronUp, Filter, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import AdviserSelect from './adviser-select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
@@ -319,7 +319,6 @@ export default function FilterSidebar({
       {/* Mobile optimization: compact header padding */}
       <div className="flex items-center justify-between p-3 md:p-4 border-b border-gray-200 dark:border-neutral-800">
         <div className="flex items-center gap-2">
-          <Filter className="w-5 h-5 text-gray-700 dark:text-gray-300" />
           <h2 id="filters-heading" className="text-lg font-semibold text-gray-900 dark:text-gray-100">Filters</h2>
           <span className="text-xs text-gray-600 dark:text-gray-400">({activeFilterCount})</span>
           {isDirty && (
@@ -414,14 +413,14 @@ export default function FilterSidebar({
           type="button"
           onClick={handleResetFilters}
           disabled={activeFilterCount === 0}
-          className="w-full text-sm font-medium text-blue-600 dark:text-blue-300 hover:text-blue-800 dark:hover:text-blue-200 disabled:text-gray-400 dark:disabled:text-gray-600 disabled:cursor-not-allowed"
+          className="w-full text-sm font-medium text-[#00296b] hover:text-[#00296b]/80 dark:text-blue-300 dark:hover:text-blue-200 disabled:text-gray-400 dark:disabled:text-gray-600 disabled:cursor-not-allowed"
         >
           Clear All Filters
         </button>
         <button
           type="button"
           onClick={handleApplyFilters}
-          className={`w-full px-4 py-2 md:py-2.5 text-white text-sm font-medium rounded-lg transition-colors duration-200 ${isDirty ? 'bg-blue-600 hover:bg-blue-700 focus:ring-blue-500' : 'bg-gray-600 hover:bg-gray-700 focus:ring-gray-500'} focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-gray-800`}
+          className={`w-full px-4 py-2 md:py-2.5 text-white text-sm font-medium rounded-lg transition-colors duration-200 ${isDirty ? 'bg-[#00296b] hover:bg-[#00296b]/90 focus:ring-[#00296b]' : 'bg-gray-600 hover:bg-gray-700 focus:ring-gray-500'} focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-gray-800`}
         >
           Apply Filters
         </button>

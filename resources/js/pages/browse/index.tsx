@@ -3,7 +3,7 @@ import { Head, Link, router, useRemember, usePage } from '@inertiajs/react';
 import { type SharedData } from '@/types';
 import AppLayout from '@/layouts/app/app-layout';
 import { Button } from '@/components/ui/button';
-import { ArrowUpLeft, LayoutGrid, List as ListIcon, ListFilter } from 'lucide-react';
+import { Home, LayoutGrid, List as ListIcon, ListFilter } from 'lucide-react';
 import { ChevronUp } from 'lucide-react';
 import SearchBar from '@/components/shared/search-bar';
 import { SortSelect } from '@/components/shared/sort-select';
@@ -408,13 +408,23 @@ export default function Browse({ researches, filters, filterOptions, forceGuest 
       <AppLayout
         hideSidebar={isGuest}
         headerContent={
-          <SearchBar
-            initialValue={safeFilters.search}
-            placeholder="Search by keyword, title, or abstract..."
-            onSubmit={handleSearchSubmit}
-            suggestionsEndpoint="/api/search-suggestions"
-            logEndpoint="/api/keyword-search"
-          />
+          <div className={isGuest ? 'flex min-w-0 items-center gap-2' : undefined}>
+            <SearchBar
+              initialValue={safeFilters.search}
+              placeholder="Search by keyword, title, or abstract..."
+              onSubmit={handleSearchSubmit}
+              suggestionsEndpoint="/api/search-suggestions"
+              logEndpoint="/api/keyword-search"
+              className={isGuest ? 'min-w-0 flex-1' : undefined}
+            />
+            {isGuest && (
+              <Button asChild variant="outline" size="icon" className="shrink-0 rounded-xl" title="Go to homepage">
+                <Link href="/" aria-label="Go to homepage">
+                  <Home className="size-4" />
+                </Link>
+              </Button>
+            )}
+          </div>
         }
       >
         <FilterSidebar
@@ -435,21 +445,6 @@ export default function Browse({ researches, filters, filterOptions, forceGuest 
           <div className="flex gap-6">
             {/* Main Content Area */}
             <div className="flex-1 min-w-0">
-              {isGuest && (
-               <div className="mb-3 -ml-1">
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="rounded-lg border-gray-300 bg-white px-5 py-2 text-sm font-medium text-slate-900 transition-all duration-300 hover:border-gray-600 dark:border-gray-600 dark:bg-transparent dark:text-slate-200 dark:hover:border-gray-500"
-                  >
-                    <Link href="/">
-                      <ArrowUpLeft className="h-4 w-4" />
-                      Exit to Homepage
-                    </Link>
-                  </Button>
-                </div>
-              )}
-
               {/* Search Bar Section - mobile only (desktop search lives in the header bar) */}
               <div className="mb-4 md:hidden">
                 <SearchBar

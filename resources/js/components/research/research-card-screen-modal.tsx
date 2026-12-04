@@ -294,9 +294,9 @@ export default function ResearchCardScreenModal({
                     if (!open) onClose();
                 }}
             >
-                <DialogContent
-                    className="flex h-[92vh] max-h-[92vh] w-[calc(100%-2rem)] max-w-6xl flex-col gap-0 overflow-hidden rounded-2xl border-0 !border-transparent bg-background p-0 shadow-2xl ring-0 outline-none sm:max-w-6xl lg:h-[88vh] lg:flex-row lg:overflow-hidden [&>button]:z-20 [&>button]:flex [&>button]:size-9 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full [&>button]:border [&>button]:bg-background [&>button]:text-foreground [&>button]:opacity-100"
-                >
+              <DialogContent
+    className="flex h-[92vh] max-h-[92vh] w-[calc(100%-2rem)] max-w-6xl flex-col gap-0 overflow-hidden rounded-2xl border-0 !border-transparent bg-background p-0 shadow-2xl ring-0 outline-none sm:max-w-6xl lg:h-[88vh] lg:flex-row lg:overflow-hidden [&>button]:top-5 [&>button]:right-7 [&>button]:z-20 [&>button]:rounded-md [&>button]:p-2 max-lg:[&>button]:text-white lg:[&>button]:hover:bg-muted max-lg:[&>button]:hover:bg-white/10"
+>
                     {/* Left: Research identity panel */}
                     <aside className="relative flex shrink-0 flex-col overflow-hidden bg-gradient-to-br from-[#020817] via-[#08245c] to-[#1553b7] text-white lg:w-[42%]">
                         <div
@@ -410,7 +410,7 @@ export default function ResearchCardScreenModal({
                                 </div>
                             ) : (
                                 <div className="space-y-7 p-5 sm:p-7 lg:px-9 lg:py-8">
-                                    <header className="space-y-1.5 pr-8">
+                                    <header className="space-y-1.5 pr-12">
                                         <h2 className="text-xl font-semibold tracking-tight">
                                             Research Details
                                         </h2>
